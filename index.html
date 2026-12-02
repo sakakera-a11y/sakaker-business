@@ -12916,6 +12916,53 @@ html body #emeraldMusicHost #emPanel #emCamRec{
 (()=>{function add(){if(document.getElementById('sakBusinessAppDownload'))return;const a=document.createElement('a');a.id='sakBusinessAppDownload';a.href='/downloads/SAKAKER-BUSINESS.apk';a.setAttribute('download','SAKAKER-BUSINESS.apk');a.setAttribute('aria-label','تحميل تطبيق سكاكر بزنس للأندرويد');a.innerHTML='<span class="sak-download-icon" aria-hidden="true">⬇</span><span></span>';const label=a.querySelector('span:last-child');function set(){const en=(document.documentElement.lang||'ar').toLowerCase().startsWith('en');label.textContent=en?'Download Sakaker Business App':'تحميل تطبيق سكاكر بزنس';a.setAttribute('aria-label',label.textContent+' Android APK');}set();new MutationObserver(set).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});document.body.appendChild(a);}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add,{once:true});else add();})();
 </script>
 
+
+<style id="sak-business-mobile-icons-centered">
+/* Mobile icon layout: centered, responsive, and scrollable without clipping. */
+@media (max-width:700px){
+  html body #sakakerAllIconsDock{
+    position:fixed!important;
+    left:50%!important;right:auto!important;
+    transform:translateX(-50%)!important;
+    bottom:calc(58px + env(safe-area-inset-bottom))!important;
+    width:min(560px,calc(100vw - 16px))!important;
+    max-width:calc(100vw - 16px)!important;
+    max-height:min(44dvh,360px)!important;
+    display:grid!important;
+    grid-template-columns:repeat(auto-fit,minmax(66px,1fr))!important;
+    grid-auto-rows:minmax(72px,auto)!important;
+    justify-items:center!important;
+    align-items:center!important;
+    align-content:center!important;
+    justify-content:center!important;
+    gap:10px 4px!important;
+    padding:10px 6px 14px!important;
+    margin:0 auto!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    box-sizing:border-box!important;
+    overscroll-behavior:contain!important;
+    scrollbar-width:none!important;
+  }
+  html body #sakakerAllIconsDock::-webkit-scrollbar{display:none!important}
+  html body #sakakerAllIconsDock > *,
+  html body #sakakerAllIconsDock :is(.sak-shore-gull,#emOpenBtn,#emeraldMusicHost){
+    justify-self:center!important;
+    align-self:center!important;
+    margin-inline:auto!important;
+  }
+  html body #sakakerAllIconsDock :is(.sak-shore-gull,#emOpenBtn){
+    max-width:100%!important;
+  }
+  html body #sakakerAllIconsDock .sak-shore-gull::after{
+    max-width:68px!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+    text-align:center!important;
+  }
+}
+</style>
+
 </body>
 </html>
 
