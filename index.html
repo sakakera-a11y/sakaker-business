@@ -13055,3 +13055,48 @@ html body #emeraldMusicHost #emPanel #emCamRec{
 
 
 <script defer src="/assets/shopping/launcher.js?v=20260930-1"></script>
+
+
+<!-- SAKAKER BUSINESS: final Emerald Music launcher visibility repair -->
+<style id="sak-business-music-launcher-final-visibility">
+html body:not(.locked) #emeraldMusicHost{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:fixed!important;
+  inset:0!important;
+  width:100vw!important;
+  height:100vh!important;
+  pointer-events:none!important;
+  z-index:2147483647!important;
+}
+html body:not(.locked) #emeraldMusicHost #emOpenBtn{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:fixed!important;
+  left:max(10px,env(safe-area-inset-left))!important;
+  right:auto!important;
+  top:50%!important;
+  bottom:auto!important;
+  transform:translateY(-50%)!important;
+  width:72px!important;
+  height:72px!important;
+  min-width:72px!important;
+  min-height:72px!important;
+  pointer-events:auto!important;
+  z-index:2147483647!important;
+}
+@media(max-width:700px){
+  html body:not(.locked) #emeraldMusicHost #emOpenBtn{
+    left:max(8px,env(safe-area-inset-left))!important;
+    width:60px!important;
+    height:60px!important;
+    min-width:60px!important;
+    min-height:60px!important;
+  }
+  html body:not(.locked) #emeraldMusicHost .emJewelOuter{
+    width:48px!important;height:48px!important;
+  }
+}
+</style>
