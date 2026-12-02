@@ -13100,3 +13100,50 @@ html body:not(.locked) #emeraldMusicHost #emOpenBtn{
   }
 }
 </style>
+
+
+<!-- SAKAKER BUSINESS: unhide music utility slot (entertainment grouping was hiding its parent) -->
+<style id="sak-business-music-slot-unhide">
+html body #sakakerUtilityDock .sakaker-utility-slot[data-sakaker-util="music"],
+html body .sakaker-utility-slot[data-sakaker-util="music"]{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:static!important;
+  width:auto!important;
+  height:auto!important;
+  max-width:none!important;
+  max-height:none!important;
+  overflow:visible!important;
+  pointer-events:auto!important;
+}
+html body #sakakerUtilityDock .sakaker-utility-slot[data-sakaker-util="music"] #emeraldMusicHost{
+  display:block!important;visibility:visible!important;opacity:1!important;
+}
+html body #sakakerUtilityDock .sakaker-utility-slot[data-sakaker-util="music"] #emOpenBtn{
+  display:flex!important;visibility:visible!important;opacity:1!important;
+  position:fixed!important;left:max(8px,env(safe-area-inset-left))!important;
+  right:auto!important;top:50%!important;bottom:auto!important;
+  transform:translateY(-50%)!important;pointer-events:auto!important;
+  z-index:2147483647!important;
+}
+</style>
+<script id="sak-business-music-slot-unhide-runtime">
+(function(){
+  function restoreMusicSlot(){
+    var slot=document.querySelector('#sakakerUtilityDock .sakaker-utility-slot[data-sakaker-util="music"]') ||
+      document.querySelector('.sakaker-utility-slot[data-sakaker-util="music"]');
+    if(!slot) return;
+    slot.removeAttribute('data-sak-entertainment-hidden');
+    slot.style.setProperty('display','block','important');
+    slot.style.setProperty('visibility','visible','important');
+    slot.style.setProperty('opacity','1','important');
+    var host=slot.querySelector('#emeraldMusicHost');
+    var btn=slot.querySelector('#emOpenBtn');
+    if(host){host.style.setProperty('display','block','important');host.style.setProperty('visibility','visible','important');host.style.setProperty('opacity','1','important');}
+    if(btn){btn.style.setProperty('display','flex','important');btn.style.setProperty('visibility','visible','important');btn.style.setProperty('opacity','1','important');btn.style.setProperty('position','fixed','important');btn.style.setProperty('left','max(8px,env(safe-area-inset-left))','important');btn.style.setProperty('top','50%','important');btn.style.setProperty('transform','translateY(-50%)','important');btn.style.setProperty('z-index','2147483647','important');btn.style.setProperty('pointer-events','auto','important');}
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',restoreMusicSlot,{once:true}); else restoreMusicSlot();
+  new MutationObserver(restoreMusicSlot).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-sak-entertainment-hidden','style']});
+})();
+</script>
