@@ -13144,6 +13144,6 @@ html body #sakakerUtilityDock .sakaker-utility-slot[data-sakaker-util="music"] #
     if(btn){btn.style.setProperty('display','flex','important');btn.style.setProperty('visibility','visible','important');btn.style.setProperty('opacity','1','important');btn.style.setProperty('position','fixed','important');btn.style.setProperty('left','max(8px,env(safe-area-inset-left))','important');btn.style.setProperty('top','50%','important');btn.style.setProperty('transform','translateY(-50%)','important');btn.style.setProperty('z-index','2147483647','important');btn.style.setProperty('pointer-events','auto','important');}
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',restoreMusicSlot,{once:true}); else restoreMusicSlot();
-  new MutationObserver(restoreMusicSlot).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-sak-entertainment-hidden','style']});
+  new MutationObserver(restoreMusicSlot).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['data-sak-entertainment-hidden']});
 })();
 </script>
