@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sakaker Business</string>
+    <string name="subtitle">Business • Channels • Games</string>
+    <string name="description">The business website opens in an in-app browser tab. Close the tab to return here and open it again.</string>
+    <string name="open_app">Open website in app</string>
+    <string name="open_external">Open website in external browser</string>
+    <string name="custom_tab_unavailable">The in-app browser tab is unavailable. Try again or open the website externally.</string>
+    <string name="open_failed">Could not open the website in the app.</string>
+    <string name="browser_unavailable">No browser is available to open the website.</string>
+</resources>
