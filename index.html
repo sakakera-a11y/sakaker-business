@@ -905,7 +905,7 @@ const accessBanner=document.createElement('div');accessBanner.id='sakTrialCountd
 const accessAccount=document.createElement('p');accessAccount.id='sakTrialAccount';document.getElementById('paypalGateStatus').after(accessAccount);
 const accessRetry=document.createElement('button');accessRetry.type='button';accessRetry.id='sakTrialRetry';accessRetry.className='login-primary';accessAccount.after(accessRetry);
 function accessNow(){return accessClock.server+Math.max(0,performance.now()-accessClock.monotonic);}
-const SAKAKER_OWNER_UID='pl9p0eWC60br2eTQuyrVHAh1ZID3';
+const SAKAKER_OWNER_UID='CRtnmOa7emTvpOugYkd4SIBKTw53';
 function accessDecision(user,ready,connected,clockReady,trial,paid,now){
  if(user?.uid===SAKAKER_OWNER_UID)return {kind:'owner',until:0};
  if(!user)return {kind:'login',until:0};
