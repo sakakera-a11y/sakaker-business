@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">سكاكر بزنس</string>
+    <string name="subtitle">الأعمال • القنوات • الألعاب</string>
+    <string name="description">يفتح موقع سكاكر بزنس داخل نافذة متصفح مدمجة في التطبيق. عند إغلاق النافذة ستعود إلى هذه الشاشة ويمكنك فتح الموقع مجددًا.</string>
+    <string name="open_app">فتح الموقع داخل التطبيق</string>
+    <string name="open_external">فتح الموقع في متصفح خارجي</string>
+    <string name="custom_tab_unavailable">نافذة المتصفح المدمجة غير متاحة. يمكنك المحاولة مجددًا أو فتح الموقع خارجيًا.</string>
+    <string name="open_failed">تعذر فتح الموقع داخل التطبيق. حاول مرة أخرى.</string>
+    <string name="browser_unavailable">لا يوجد متصفح متاح لفتح الموقع.</string>
+</resources>
