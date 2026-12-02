@@ -905,7 +905,9 @@ const accessBanner=document.createElement('div');accessBanner.id='sakTrialCountd
 const accessAccount=document.createElement('p');accessAccount.id='sakTrialAccount';document.getElementById('paypalGateStatus').after(accessAccount);
 const accessRetry=document.createElement('button');accessRetry.type='button';accessRetry.id='sakTrialRetry';accessRetry.className='login-primary';accessAccount.after(accessRetry);
 function accessNow(){return accessClock.server+Math.max(0,performance.now()-accessClock.monotonic);}
+const SAKAKER_OWNER_UID='pl9p0eWC60br2eTQuyrVHAh1ZID3';
 function accessDecision(user,ready,connected,clockReady,trial,paid,now){
+ if(user?.uid===SAKAKER_OWNER_UID)return {kind:'owner',until:0};
  if(!user)return {kind:'login',until:0};
  if(!ready||!connected||!clockReady)return {kind:'checking',until:0};
  if(paid?.active===true&&Number.isFinite(paid.expiresAt)&&paid.expiresAt>now)return {kind:'paid',until:paid.expiresAt};
@@ -920,7 +922,7 @@ function refreshAccess(){
  const legacyGrantUntil=Number.isFinite(accessGrant?.startedAt)?accessGrant.startedAt+LEGACY_RETURN_GRANT_MS:0;
  const legacyGrantValid=accessUser&&accessReady&&accessConnected&&accessClockReady&&accessGrant&&Number.isFinite(accessGrant.startedAt)&&accessGrant.startedAt<=now&&now<legacyGrantUntil;
  if(legacyGrantValid&&result.kind!=='paid'){result.kind='legacy';result.until=legacyGrantUntil;}
- const unlocked=result.kind==='paid'||result.kind==='trial'||result.kind==='legacy';
+ const unlocked=result.kind==='owner'||result.kind==='paid'||result.kind==='trial'||result.kind==='legacy';
  if(unlocked)openSiteAfterPayment();else showLoginGate();
  const status=document.getElementById('paypalGateStatus');
  if(accessFailed)status.textContent=en?'Access could not be verified. Check your connection and try again.':'تعذر التحقق من صلاحية الدخول. تحقق من الاتصال ثم أعد المحاولة.';
