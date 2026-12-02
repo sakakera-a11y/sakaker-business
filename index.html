@@ -1148,6 +1148,16 @@ async function processAuthenticatedUser(user){
     await getIdToken(user,true);
     if(flow!==authFlowGeneration)return;
 
+    // Owner account: authenticated UID is explicitly exempt from membership/trial/payment gates.
+    if(user.uid===SAKAKER_OWNER_UID){
+      pendingProfileUser=null;
+      memberProfileBox.hidden=true;memberVerifyBox.hidden=true;
+      showSignedInProfile(user,{username:user.displayName||user.email||'Sakaker Owner'});
+      await loadAccess(user);
+      openSiteAfterPayment();
+      return;
+    }
+
     if(!user.email && signInProvider==='password'){
       await loadAccess(null);
       setMemberMode('login');
