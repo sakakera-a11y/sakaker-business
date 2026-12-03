@@ -13243,3 +13243,29 @@ html body #emeraldMusicHost.sak-music-portal #emOpenBtn{
   opacity:1!important;
 }
 </style>
+
+<script id="sak-business-swap-music-encyclopedia">
+(()=>{
+  function swap(){
+    const dock=document.getElementById('sakakerAllIconsDock');
+    const encyclopedia=document.getElementById('businessEncyclopedia');
+    const music=document.getElementById('emeraldMusicHost');
+    if(!dock||!encyclopedia||!music)return false;
+    const musicSlot=music.parentElement===dock?music:(document.getElementById('emOpenBtn')?.parentElement===dock?document.getElementById('emOpenBtn'):null);
+    if(!musicSlot||encyclopedia.parentElement!==dock||musicSlot===encyclopedia)return false;
+    if(dock.dataset.musicEncyclopediaSwapped==='true')return true;
+    const marker=document.createComment('icon-position-swap');
+    dock.insertBefore(marker,musicSlot);
+    dock.insertBefore(musicSlot,encyclopedia);
+    dock.insertBefore(encyclopedia,marker);
+    marker.remove();
+    dock.dataset.musicEncyclopediaSwapped='true';
+    return true;
+  }
+  if(swap())return;
+  const observer=new MutationObserver(()=>{if(swap())observer.disconnect();});
+  observer.observe(document.documentElement,{childList:true,subtree:true});
+  document.addEventListener('DOMContentLoaded',()=>{if(swap())observer.disconnect();},{once:true});
+})();
+</script>
+
