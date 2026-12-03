@@ -44,3 +44,33 @@ The repository also contains an Android source/build workflow. Its output must b
 - [ ] iOS/iPadOS: create and test a separate Apple-compatible build (IPA) with Apple signing; do not reuse the APK.
 - [ ] PWA: verify installability and core site functions in Android browsers and iOS Safari.
 - [ ] Keep package/bundle identifiers, version numbers, signing credentials, and release files documented separately for each platform.
+
+
+## Approved build details captured from the builder
+
+- Builder-reported package ID: `co.sakaker.business`
+- Builder-reported version: `1.0.0`
+- Builder-reported output size: APK 10.0 MB; AAB 9.2 MB
+- Signing fingerprints shown by the builder:
+  - SHA-256: `3D:68:CC:8F:79:7E:AB:0B:4A:45:91:3A:AA:C1:70:07:6E:F6:2A:5A:FB:8F:D9:F5:40:8E:42:95:7D:08:BD:A5:19`
+  - SHA-1: `D8:F0:AC:B0:33:3C:83:3E:00:32:34:13:99:B4:54:D1:4F:5B:C2:09`
+
+The fingerprints above are transcribed from the builder screen. Verify the actual APK certificate with Android build tools before relying on them for an update. Matching the package ID is not enough; an Android update generally must also be signed with the compatible signing key.
+
+## Reusable baseline for other SAKAKER apps
+
+Use this successful build as a behavior and quality reference when creating or repairing another app:
+1. Preserve the reference APK unchanged as a recovery copy.
+2. Record each new app's target URL, display name, application ID, version, orientation, and navigation behavior.
+3. Test login/session persistence, back navigation, external links, downloads/uploads, media, and side-menu opening/closing on a real device.
+4. Check portrait and landscape layouts, small screens, and text readability.
+5. Save each tested build separately with its platform, version, build date, and signing information. Do not replace the known-good APK until its replacement passes testing.
+
+## Platform deliverables
+
+The `business.apk` file is an Android installer only. It does not run on iPhone/iPad and cannot be turned into an iOS app by renaming or repackaging. To support multiple operating systems, keep the website as the shared experience and create separate outputs:
+- Android: APK for direct installation and AAB for Google Play.
+- iOS/iPadOS: a separate Apple-compatible iOS build (IPA) made from an iOS-capable source project, signed and distributed under Apple's requirements.
+- Other phones and desktops: responsive website and/or PWA, tested in their supported browsers.
+
+The existing `android-app/` source/build workflow is a separate Android project; do not assume it is the source project used by the generated reference APK. A compiled APK is not an editable builder project. Keep the original builder project/source if future rebuilds are required.
