@@ -9,7 +9,7 @@
 
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-</head>
+\n<style id="sakaker-business-music-login-lock">\n/* اخفاء ايقونة الموسيقى وتعطيل نافذتها طوال بقاء الموقع مقفلاً قبل تسجيل الدخول */\nbody.locked #emeraldMusicHost,\nbody.locked #emeraldMusicHost #emOpenBtn,\nbody.locked #emeraldMusicHost #emPanel{\n  display:none !important;\n  visibility:hidden !important;\n  pointer-events:none !important;\n}\n</style>\n</head>
 <body>
 <!-- =========================================================
      SAKAKER BUSINESS — VIDEO BACKGROUND
@@ -6073,6 +6073,11 @@ html body #emeraldMusicHost .emCredit{
   btn.onclick = null;
 
   function openMusic(e){
+    /* لا تسمح بفتح الاستديو قبل اجتياز بوابة الدخول والتحقق من العضوية. */
+    if(document.body.classList.contains('locked')){
+      if(e){e.preventDefault();e.stopImmediatePropagation();}
+      return;
+    }
     if(e){
       e.preventDefault();
       e.stopPropagation();
