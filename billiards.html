@@ -22,14 +22,45 @@ dialog{background:#103632;color:#f5f6e6;max-width:min(430px,90vw);border:1px sol
 dialog::backdrop{background:#001012bd}h2{margin:0;color:#ffdb95}#end{text-align:center}#end button{margin:7px}
 @media(max-width:680px),(max-height:520px){main{gap:4px;padding:6px 6px max(10px,env(safe-area-inset-bottom))}header,footer,section{gap:4px;min-width:0}footer{flex-wrap:wrap}button,select{font-size:12px;padding:4px 7px;min-height:36px}#shoot{min-width:68px}#status,section,footer{font-size:12px}section span{padding:3px}h1{font-size:14px}#power{width:21vw}}
 @media(max-height:460px) and (orientation:landscape){main{grid-template-columns:minmax(0,1fr) minmax(158px,25%);grid-template-rows:auto 1fr auto auto}header{grid-column:1/-1}#wrap{grid-row:2/5}section,footer{flex-wrap:wrap}#power{width:80%}#status{align-self:center}}
+
+body{background:radial-gradient(ellipse at 50% 45%,#115247 0%,#081f24 60%,#041419);height:100dvh}
+header{padding:4px 0 8px;border-bottom:1px solid #bfead822}
+section span{border:1px solid #65877d55;padding:6px 15px;border-radius:24px;background:#061f21}
+section .active{background:#15463b;color:#ffe5a3;border-color:#e2ba69;box-shadow:0 0 15px #d1a44820}
+#rack{color:#dfc188;font-size:12px;text-align:center}
+#invite,#make,#copy,#join{background:linear-gradient(#167259,#0a554b);border-color:#56b599;color:#f5fff9}
+#invite{white-space:nowrap}
+#power{cursor:pointer}
+#board{filter:drop-shadow(0 9px 10px #0005)}
+#room{width:min(420px,94vw);text-align:center;background:linear-gradient(150deg,#12483e,#061e25);box-shadow:0 18px 68px #0009}
+#room p{line-height:1.6;margin:9px 0 14px}
+#room button{margin:4px 1px}
+#room input{width:100%;font-size:14px;border-radius:10px;border:1px solid #4b786d;background:#051e22;color:#e5fff0;padding:12px}
+#roomNote{color:#ffdfa2;font-size:13px;overflow-wrap:anywhere}
+#roomClose{display:block;margin:10px auto 0}
+#roomLeave{color:#ffb4a5}
+#status[data-alert="yes"]{color:#ffdb94}
+@media(max-width:680px),(max-height:520px){
+ header{flex-wrap:wrap;padding:0 0 3px}header select{max-width:34vw}
+ section span{padding:5px 8px}#rack{font-size:10px}#invite{font-size:11px}
+}
+@media(max-width:450px){h1{display:none}header select{max-width:37vw}}
+@media(max-width:340px){header button{padding:4px 5px}#invite{max-width:97px;white-space:normal}}
+@media(max-height:460px) and (orientation:landscape){section{gap:3px}#rack{width:100%;order:-1}#room{max-height:93vh;overflow:auto}}
 </style>
 <main>
-<header><h1 id="title"></h1><select id="mode"><option value="cpu"></option><option value="local"></option></select><button id="reset">↻</button><button id="help">?</button><button id="exit">✕</button></header>
-<section><span id="one"></span><span id="two"></span></section>
+<header><h1 id="title"></h1><select id="mode"><option value="cpu"></option><option value="local"></option><option value="online"></option></select><button id="invite"></button><button id="reset">↻</button><button id="help">?</button><button id="exit">✕</button></header>
+<section><span id="one"></span><b id="rack"></b><span id="two"></span></section>
 <div id="wrap"><canvas tabindex="0" id="board"></canvas></div>
 <div id="status" role="status"></div>
 <footer><button id="minus">−</button><button id="plus">+</button><label id="label" for="power"></label><input type="range" id="power" min="5" max="100" value="85" dir="ltr"><output id="pct">85%</output><button id="shoot"></button></footer>
 </main>
+<dialog id="room" aria-labelledby="roomTitle">
+<h2 id="roomTitle"></h2><p id="roomInfo"></p>
+<button id="make"></button><button id="join"></button>
+<div id="linkBox" hidden><input id="url" readonly dir="ltr"><button id="copy"></button><button id="share"></button></div>
+<p role="status" id="roomNote"></p><button id="roomLeave"></button><button id="roomClose"></button>
+</dialog>
 <dialog id="rules"><h2 id="heading"></h2><p id="instructions"></p><button id="ok"></button></dialog>
 <dialog id="end"><h2 id="result"></h2><p id="reason"></p><button id="again"></button><button id="leave"></button></dialog>
 <script src="/assets/billiards.js?v=1"></script>
@@ -45,11 +76,15 @@ for(const [id,name] of Object.entries({board:t('طاولة البلياردو','
  $(id).title=name;$(id).setAttribute('aria-label',name);
 }
 $('mode').options[0].text=t('ضد الكمبيوتر','vs CPU');$('mode').options[1].text=t('لاعبان','2 players');
+$('mode').options[2].text=t('أونلاين مع صديق','Online friend');
 const {Table,dt}=SakPool;
+let net=null,invited=/^#pool=([a-f0-9]{32})$/.exec(location.hash)?.[1]||'',settled=null,shots=0;
+const localReady=()=>!net||(!net.busy&&!net.offline&&net.joined&&net.side===game.turn);
+
 let game,angle,vertical,scale,pixel,frame=0,last=0,acc=0,cpuTimer,drag=null;
 const cpu=()=>$('mode').value==='cpu'&&game.turn===1;
-const ready=()=>!game.rolling&&game.winner===null&&!cpu()&&!$('rules').open;
-const name=i=>i?($('mode').value==='cpu'?t('الكمبيوتر','CPU'):t('اللاعب ٢','Player 2')):($('mode').value==='cpu'?t('أنت','You'):t('اللاعب ١','Player 1'));
+const ready=()=>localReady()&&!$('room').open&&!game.rolling&&game.winner===null&&!cpu()&&!$('rules').open;
+const name=i=>net?(net.side===i?t('أنت','You'):t('صديقك','Friend')):i?($('mode').value==='cpu'?t('الكمبيوتر','CPU'):t('اللاعب ٢','Player 2')):($('mode').value==='cpu'?t('أنت','You'):t('اللاعب ١','Player 1'));
 function update(){
  for(const i of [0,1]){
   const g=game.groups[i],el=$(i?'two':'one');
@@ -58,13 +93,26 @@ function update(){
  }
  const msg={break:t('وجّه العصا ثم اضغط «اضرب»','Aim and press Shoot'),again:t('ضربة أخرى','Shoot again'),foul:t('خطأ، انتقل الدور','Foul, turn passed'),turn:t('الدور التالي','Next turn'),rolling:t('الكرات تتحرك','Balls in motion'),win:t('ضربة فائزة','Winning shot'),early:t('السوداء في ضربة خاطئة','Illegal 8 ball')};
  $('status').textContent=msg[game.notice]+' · '+name(game.winner??game.turn);
+ $('rack').textContent=(net?t('جولة ','Round ')+net.round+' · ':'')+t('ضربة ','Shot ')+shots;
+ $('reset').disabled=!!net&&(!net.joined||net.busy||!!(net.votes&(1<<net.side))||game.rolling);
+ $('status').dataset.alert=net?'yes':'no';
+ if(net){
+  const mine=net.side===game.turn;
+  if(net.offline)$('status').textContent=t('انقطع الاتصال · نحاول الاستعادة…','Reconnecting…');
+  else if(!net.joined)$('status').textContent=t('بانتظار صديقك · شارك الرابط','Waiting for your friend · Share the link');
+  else if(net.busy)$('status').textContent=t('جارٍ التزامن…','Syncing…');
+  else if(net.votes)$('status').textContent=net.votes&(1<<net.side)?t('بانتظار موافقة صديقك','Waiting for rematch approval'):t('صديقك يريد جولة جديدة · اضغط ↻ للموافقة','Friend wants a rematch · Press ↻ to accept');
+  else if(!game.rolling&&game.winner===null)$('status').textContent=(game.notice==='foul'?msg.foul+' · ':'')+(mine?t('دورك الآن','Your turn'):t('دور صديقك','Friend’s turn'));
+ }
  for(const id of ['power','minus','plus','shoot'])$(id).disabled=!ready();
 }
 function reset(){
  clearTimeout(cpuTimer);cancelAnimationFrame(frame);frame=0;drag=null;acc=0;
- game=new Table();angle=0;$('power').value=85;$('pct').textContent='85%';$('end').close();update();resize();
+ settled=null;shots=0;game=new Table();angle=0;$('power').value=85;$('pct').textContent='85%';$('end').close();update();resize();
 }
 function exit(){
+ if(net&&!confirm(t('مغادرة المباراة وإغلاق الغرفة؟','Leave and close the room?')))return;
+ disconnect();
  if(parent!==window)parent.postMessage('sak-pool-close',location.origin);
  else location.assign('/');
 }
@@ -76,7 +124,8 @@ function computer(){
  }
 }
 function play(a,p){
- if($('rules').open||!game.shoot(a,p))return;
+ if(!game.shoot(a,p))return;
+ if(!net)shots++;
  drag=null;last=performance.now();acc=0;update();frame=requestAnimationFrame(tick);
 }
 function tick(now){
@@ -84,12 +133,14 @@ function tick(now){
  while(acc>=dt&&game.rolling){game.step();acc-=dt}
  draw();
  if(game.rolling){frame=requestAnimationFrame(tick);return}
+ if(settled){game=settled;settled=null;draw()}
  update();
  if(game.winner!==null){
   if($('rules').open)$('rules').close();
   $('result').textContent=t('الفائز · ','Winner · ')+name(game.winner);
   $('reason').textContent=$('status').textContent;$('end').showModal();
  }else computer();
+ if(net)schedule(net,80);
 }
 function resize(){
  const box=$('wrap').getBoundingClientRect();vertical=box.height>box.width;
@@ -125,14 +176,26 @@ function draw(){
  c.save();c.translate(450,225);if(vertical)c.rotate(Math.PI/2);
  c.font='bold 23px Georgia';c.textAlign='center';c.fillStyle='#dbf7ea38';c.fillText('S A K A K E R',0,7);c.restore();
  const cue=game.balls[0];
- if(!game.rolling&&game.winner===null){
+ if(!game.rolling&&game.winner===null&&(!net||net.joined&&net.side===game.turn)){
   const dx=Math.cos(angle),dy=Math.sin(angle);
   const rail=(x,v,w)=>v>0?(w-13-x)/v:v<0?(13-x)/v:Infinity;
   let len=Math.min(rail(cue.x,dx,900),rail(cue.y,dy,450));
+  let hit=null;
   for(const b of game.balls){
    if(!b.inPlay||!b.n)continue;
    const x=b.x-cue.x,y=b.y-cue.y,dot=x*dx+y*dy,side=x*dy-y*dx;
-   if(dot>0&&Math.abs(side)<=26)len=Math.min(len,Math.max(0,dot-Math.sqrt(676-side*side)));
+   if(dot>0&&Math.abs(side)<=26){
+    const contact=Math.max(0,dot-Math.sqrt(676-side*side));
+    if(contact<len){len=contact;hit=b}
+   }
+  }
+  if(hit){
+   const x=cue.x+dx*len,y=cue.y+dy*len,nx=(hit.x-x)/26,ny=(hit.y-y)/26;
+   const target=game.target(),group=hit.n===8?8:hit.n<8?0:1;
+   const legal=target===null?group!==8:target===group;
+   const d=Math.min(120,rail(hit.x,nx,900),rail(hit.y,ny,450));
+   line(hit.x,hit.y,hit.x+nx*d,hit.y+ny*d,legal?'#ffe4a9':'#ff806c',3);
+   disk(hit.x+nx*d,hit.y+ny*d,3,legal?'#ffe4a9':'#ff806c');
   }
   c.save();c.translate(cue.x,cue.y);c.rotate(angle);
   c.setLineDash([8,7]);line(0,0,len,0,'#ffffffbb',2);c.setLineDash([]);
@@ -145,7 +208,7 @@ function draw(){
  for(const b of game.balls){
   if(!b.inPlay)continue;
   c.save();c.translate(b.x,b.y);if(vertical)c.rotate(Math.PI/2);
-  disk(2,4,14,'#03141570');disk(0,0,13,colors[b.n>8?0:b.n]);
+  disk(3,6,15,'#001a1644');disk(2,4,14,'#03141590');disk(0,0,13,colors[b.n>8?0:b.n]);
   c.clip();if(b.n>8){c.fillStyle=colors[b.n-8];c.fillRect(-14,-8,28,16)}
   const shade=c.createRadialGradient(-4,-6,1,-2,-3,16);
   shade.addColorStop(0,'#ffffff59');shade.addColorStop(.53,'#ffffff00');shade.addColorStop(1,'#00000091');
@@ -166,20 +229,180 @@ canvas.onlostpointercapture=()=>drag=null;
 function turn(dir){if(ready()){angle+=dir*.009;draw()}}
 $('minus').onclick=()=>turn(-1);$('plus').onclick=()=>turn(1);
 $('power').oninput=()=>{$('pct').textContent=$('power').value+'%';draw()};
-$('shoot').onclick=()=>{if(ready())play(angle,+$('power').value/100)};
+$('shoot').onclick=()=>{
+ if(!ready())return;
+ const power=+$('power').value/100;
+ if(net)mutate('shoot',{angle:Math.atan2(Math.sin(angle),Math.cos(angle)),power});
+ else play(angle,power);
+};
 $('exit').onclick=$('leave').onclick=exit;
 $('help').onclick=()=>{clearTimeout(cpuTimer);$('rules').showModal()};
 $('rules').onclose=()=>{update();computer()};
 $('ok').onclick=()=>$('rules').close();
-$('mode').onchange=$('reset').onclick=$('again').onclick=reset;
+const api='https://sakaker.co/api/business-pool';
+let opening=false,previous='cpu';
+const room=$('room');
+for(const [id,label] of Object.entries({
+ invite:t('دعوة صديق','Invite friend'),roomTitle:t('بلياردو مع صديق','Private billiards'),
+ make:t('إنشاء رابط خاص','Create private link'),join:t('انضم للمباراة','Join game'),
+ copy:t('نسخ الرابط','Copy link'),share:t('مشاركة','Share'),roomClose:t('العودة للطاولة','Back to table'),
+ roomLeave:t('إغلاق الغرفة','Close room')
+}))$(id).textContent=label;
+$('url').setAttribute('aria-label',t('رابط دعوة خاص','Private invitation link'));
+$('instructions').textContent+=' '+t('الخط الذهبي يتوقع اتجاه الكرة المستهدفة. الأحمر ينبه إلى ضربة مخالفة. للعب أونلاين اضغط دعوة صديق وشارك الرابط مع شخص واحد. لطلب جولة جديدة اضغط ↻ وعلى صديقك الضغط عليه أيضًا.','Gold shows the target path. Red warns of a foul. Invite one friend using a private link. Both players press ↻ for a rematch.');
+function address(id){
+ const hash=id?'#pool='+id:'';
+ history.replaceState(history.state,'',location.pathname+location.search+hash);
+ if(parent!==window)parent.postMessage({type:'pool-room',id},location.origin);
+}
+function note(msg){$('roomNote').textContent=msg}
+function reflect(){
+ $('make').hidden=!!net||!!invited;
+ $('join').hidden=!!net||!invited;
+ $('make').disabled=$('join').disabled=$('roomClose').disabled=opening;
+ $('linkBox').hidden=!net||net.side!==0||net.joined;
+ $('share').hidden=!navigator.share;
+ $('roomLeave').hidden=!net;
+ $('invite').textContent=net?(net.joined?t('الغرفة','Room'):t('مشاركة الرابط','Share link')):t('دعوة صديق','Invite friend');
+ $('roomInfo').textContent=net?(net.joined?t('اكتمل عدد اللاعبين. العب دورك ثم انتظر صديقك.','Both seats taken. Take turns with your friend.'):t('أرسل الرابط لصديق واحد. انتظاره متاح لمدة 15 دقيقة.','Send this private link to one friend. They have 15 minutes to join.')):invited?t('دعاك صديق إلى مباراة بلياردو خاصة.','You have a private invitation to play billiards.'):t('أنشئ غرفة لشخصين. تبدأ مباراة جديدة عند إنشاء الرابط.','Start a new two-player game with a private link.');
+ if(net)$('url').value=location.origin+'/#pool='+net.id;
+}
+function showRoom(){
+ clearTimeout(cpuTimer);note('');reflect();if(!room.open)room.showModal();update();
+}
+function closeRoom(){
+ if(opening)return;
+ room.close();
+ if(!net){$('mode').value=previous;if(invited){invited='';address('')}}
+ update();computer();
+}
+function disconnect(){
+ const old=net;net=null;invited='';address('');
+ if(!old)return;
+ clearTimeout(old.timer);old.controller?.abort();
+ try{sessionStorage.removeItem('pool:'+old.id)}catch{}
+ send(old,'leave').catch(()=>{});
+}
+function quit(){
+ disconnect();room.close();$('mode').value=previous;reset();computer();reflect();
+}
+async function send(n,action,extra={}){
+ const controller=new AbortController();n.controller=controller;
+ const timer=setTimeout(()=>controller.abort(),9000);
+ try{
+  const response=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',
+   body:JSON.stringify({action,id:n.id,key:n.key,revision:n.revision,...extra}),signal:controller.signal});
+  const data=await response.json();
+  if(!response.ok)throw Object.assign(Error(data.error),{reason:data.error});
+  return data;
+ }finally{clearTimeout(timer);if(n.controller===controller)n.controller=null}
+}
+const errorText=e=>({expired:t('الغرفة مغلقة أو انتهت صلاحيتها.','Room closed or expired.'),full:t('اكتمل عدد اللاعبين. اطلب رابطًا جديدًا.','Room full. Ask for a new invitation.'),busy:t('الغرف مشغولة، حاول لاحقًا.','Tables busy. Try later.')})[e.reason]||t('تعذر الاتصال، أعد المحاولة.','Could not connect. Please retry.');
+function schedule(n,ms){
+ if(net!==n)return;
+ clearTimeout(n.timer);
+ n.timer=setTimeout(()=>mutate('poll'),ms??(document.hidden?6000:!n.joined?1800:game.turn===n.side?3200:1250));
+}
+function sync(n,data){
+ n.offline=false;
+ if(data.unchanged||data.revision<=n.revision){update();return}
+ const s=data.state,animate=n.revision>=0&&n.round===s.round&&shots+1===s.move&&s.last;
+ const changedRound=n.round!==s.round,justJoined=!n.joined&&data.joined;
+ n.id=data.id;n.revision=data.revision;n.side=data.side;n.joined=data.joined;n.votes=s.votes;n.round=s.round;
+ if(changedRound){$('end').close();angle=0}
+ if(justJoined&&room.open)room.close();
+ shots=s.move;
+ const next=Object.assign(new Table(),s.board);
+ if(animate){
+  settled=next;angle=s.last.angle;
+  play(angle,s.last.power);
+ }else{game=next;draw()}
+ reflect();update();
+}
+async function mutate(action,extra){
+ const n=net;if(!n||game.rolling)return;
+ if(n.polling){
+  if(action!=='poll')n.queued={action,extra,revision:n.revision};
+  return;
+ }
+ if(n.busy)return;
+ n.polling=action==='poll';
+ clearTimeout(n.timer);n.busy=!n.polling;
+ if(action!=='poll')update();
+ try{
+  const data=await send(n,action,extra);
+  if(net!==n)return;
+  n.busy=false;sync(n,data);
+ }catch(e){
+  if(net!==n)return;n.busy=false;
+  if(['expired','full'].includes(e.reason)){quit();showRoom();note(errorText(e));return}
+  n.offline=true;update();
+ }
+ n.polling=false;
+ const queued=n.queued;n.queued=null;
+ if(queued&&!n.offline&&queued.revision===n.revision&&!game.rolling){
+  mutate(queued.action,queued.extra);return;
+ }
+ if(net===n&&!game.rolling)schedule(n,n.offline?1800:undefined);
+}
+async function enter(id){
+ if(net||opening)return;
+ opening=true;reflect();note(t('جارٍ الاتصال…','Connecting…'));
+ let key;
+ try{if(id)key=sessionStorage.getItem('pool:'+id)}catch{}
+ const n={key:key||Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join(''),id,revision:-1};
+ try{
+  const data=await send(n,id?'join':'create');
+  clearTimeout(cpuTimer);cancelAnimationFrame(frame);settled=null;drag=null;acc=0;
+  net=n;invited='';$('mode').value='online';sync(n,data);
+  try{sessionStorage.setItem('pool:'+n.id,n.key)}catch{}
+  address(n.id);note('');schedule(n);
+  if(n.joined)room.close();
+ }catch(e){note(errorText(e))}
+ finally{opening=false;reflect();update()}
+}
+function startInvitation(){
+ if(!invited)return;
+ $('mode').value='online';showRoom();
+ try{if(sessionStorage.getItem('pool:'+invited))enter(invited)}catch{}
+}
+$('invite').onclick=showRoom;$('roomClose').onclick=closeRoom;
+room.oncancel=e=>{e.preventDefault();closeRoom()};
+$('roomLeave').onclick=()=>{if(confirm(t('إغلاق الغرفة للاعبين؟','Close room for both players?')))quit()};
+$('make').onclick=()=>enter('');
+$('join').onclick=()=>enter(invited);
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText($('url').value);note(t('تم نسخ الرابط','Link copied'))}
+ catch{$('url').focus();$('url').select();note(t('انسخ الرابط المحدد','Copy the selected link'))}
+};
+$('share').onclick=async()=>{
+ try{await navigator.share({title:labels.title,text:t('انضم لمباراتي في بلياردو سكاكر','Join my Sakaker billiards match'),url:$('url').value})}
+ catch(e){if(e.name!=='AbortError')$('copy').click()}
+};
+$('mode').onchange=()=>{
+ const chosen=$('mode').value;
+ if(chosen==='online'){showRoom();return}
+ if(net&&!confirm(t('تغيير النمط يغلق الغرفة. متابعة؟','Changing mode closes the room. Continue?'))){$('mode').value='online';return}
+ previous=chosen;quit();
+};
+$('reset').onclick=$('again').onclick=()=>{
+ if(!net){reset();return}
+ $('end').close();mutate('again');
+};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&net){
+ if(game.rolling&&settled){cancelAnimationFrame(frame);game=settled;settled=null;draw();update()}
+ if(!net.busy)schedule(net,0);
+}});
+window.addEventListener('message',e=>{if(e.origin===location.origin&&e.source===parent&&e.data==='pool-exit')exit()});
+
 $('end').oncancel=e=>{e.preventDefault();exit()};
 document.addEventListener('keydown',e=>{
- if($('rules').open||$('end').open)return;
+ if($('rules').open||$('end').open||$('room').open)return;
  if(e.key==='Escape'){exit();return}
  if(e.target.matches('input,select,button'))return;
  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();turn(e.key==='ArrowLeft'?-1:1)}
  if(e.code==='Space'){e.preventDefault();$('shoot').click()}
 });
-reset();new ResizeObserver(resize).observe($('wrap'));window.addEventListener('resize',resize);
+reset();startInvitation();new ResizeObserver(resize).observe($('wrap'));window.addEventListener('resize',resize);
 </script>
 </html>

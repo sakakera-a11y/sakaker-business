@@ -13269,6 +13269,7 @@ html body #sakakerAllIconsDock#sakakerAllIconsDock#sakakerAllIconsDock #emOpenBt
    catch(error){console.error('Sakaker Castle game load failed:',error);alert(en()?'The game could not load. Please check your connection and try again.':'تعذر تحميل اللعبة. تحقق من الاتصال وحاول مرة أخرى.')}
    finally{loadingCastleGame=false}
  }
+ const poolInvite=()=>/^#pool=([a-f0-9]{32})$/.exec(location.hash)?.[1]||'';
  function openBusinessGame(action){
   const football=action==='football';
   const dialogId=football?'sakFootballDialog':'sakPoolDialog';
@@ -13280,10 +13281,19 @@ html body #sakakerAllIconsDock#sakakerAllIconsDock#sakakerAllIconsDock #emOpenBt
   modal.setAttribute('aria-label',frame.title);
   modal.style.cssText='position:fixed!important;inset:0!important;margin:0!important;padding:0!important;border:0;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;background:#051819;overflow:hidden';
   frame.style.cssText='display:block!important;position:absolute!important;inset:0!important;border:0!important;margin:0!important;padding:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;aspect-ratio:auto!important';
-  frame.src=(football?'/football.html':'/billiards.html')+'?lang='+(en()?'en':'ar');
+  if(football)frame.src='/football.html?lang='+(en()?'en':'ar');
+  else{
+   frame.allow='clipboard-write; web-share';
+   frame.src='/billiards.html?v=20261224-2&lang='+(en()?'en':'ar')+(poolInvite()?'#pool='+poolInvite():'');
+  }
   modal.append(frame);document.body.append(modal);
   const receive=e=>{
-    if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data===closeMessage)modal.close();
+    if(e.origin!==location.origin||e.source!==frame.contentWindow)return;
+    if(e.data===closeMessage){modal.close();return}
+    if(!football&&e.data?.type==='pool-room'&&typeof e.data.id==='string'&&/^(?:[a-f0-9]{32})?$/.test(e.data.id)){
+     const url=new URL(location.href);url.hash=e.data.id?'pool='+e.data.id:'';
+     history.replaceState(history.state,'',url);
+    }
   };
   const auth=new MutationObserver(()=>{if(document.body.classList.contains('locked'))modal.close()});
   auth.observe(document.body,{attributes:true,attributeFilter:['class']});
@@ -13295,8 +13305,14 @@ html body #sakakerAllIconsDock#sakakerAllIconsDock#sakakerAllIconsDock #emOpenBt
       requestAnimationFrame(()=>document.querySelector('.sak-ent-item[data-action="'+action+'"]')?.focus());
     }
   },{once:true});
+  if(!football)modal.addEventListener('cancel',e=>{e.preventDefault();frame.contentWindow.postMessage('pool-exit',location.origin)});
   modal.showModal();frame.focus();
  }
+ function openPoolInvite(){
+  if(document.body.classList.contains('locked')||!poolInvite()||$('sakPoolDialog')||$('sakFootballDialog'))return;
+  closePanel();openBusinessGame('billiards');
+ }
+ window.addEventListener('hashchange',openPoolInvite);
 
  // These standalone pages use the original site's game services and sign-in.
  const standalone={
@@ -13334,6 +13350,7 @@ html body #sakakerAllIconsDock#sakakerAllIconsDock#sakakerAllIconsDock #emOpenBt
 
    if(button.parentElement!==dock)dock.appendChild(button);
    label();panel();
+   openPoolInvite();
  }
  mount();
  new MutationObserver(label).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
@@ -13342,6 +13359,7 @@ html body #sakakerAllIconsDock#sakakerAllIconsDock#sakakerAllIconsDock #emOpenBt
      closePanel();
      $('cg-close')?.click();
    }else if(!button?.isConnected)mount();
+   else openPoolInvite();
  }).observe(document.body,{attributes:true,attributeFilter:['class']});
 })();
 </script>
