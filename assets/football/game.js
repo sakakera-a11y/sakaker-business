@@ -1,0 +1,177 @@
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id),{Match,FixedStepper}=SakFootballCore;let en=new URLSearchParams(location.search).get('lang')==='en',match=new Match(),running=false,online=false,remoteInput={},lastRemote=0,role='',lastSnapshot=0,networkInput={},lastSend=0,intro=null;
+const stepper=new FixedStepper();
+let profile='guest';try{profile=sessionStorage.getItem('sakFootballPlayer')||'guest'}catch{}const storage='sak-football-v1:'+profile;const tr=(ar,eng)=>en?eng:ar;
+const playerNames=[
+ ['عبدالله','خالد','عمر','فارس','ناصر','ماجد','طارق','سامي','راشد','زياد','حمد'],
+ ['مريم','نورة','ليان','سارة','جود','ريم','هيا','دانة','أمل','شهد','لينا']
+];
+const playerNamesEn=[
+ ['Abdullah','Khalid','Omar','Faris','Nasser','Majed','Tariq','Sami','Rashid','Ziyad','Hamad'],
+ ['Maryam','Noura','Layan','Sarah','Joud','Reem','Haya','Dana','Amal','Shahad','Lina']
+];
+const positions=[
+ ['حارس مرمى','Goalkeeper'],['ظهير أيمن','Right back'],['قلب دفاع','Centre back'],
+ ['قلب دفاع','Centre back'],['ظهير أيسر','Left back'],['وسط أيمن','Right midfield'],
+ ['وسط','Midfield'],['وسط أيسر','Left midfield'],['جناح أيمن','Right wing'],
+ ['مهاجم','Striker'],['جناح أيسر','Left wing']
+];
+const playerName=id=>{const team=Math.floor(id/11),slot=id%11;return (en?playerNamesEn:playerNames)[team][slot]};
+const playerPosition=slot=>positions[slot][en?1:0];let record={played:0,wins:0};let recorded=false;const keys=new Set(),touch=[{},{}],edge=[{},{}],padState=[{},{}];const view=SakFootballRender.create($('field'),'high');let cameraMode='broadcast',rosterIndex=null,quality='high',stadiumAudio=true;const shotStart=[0,0],shotPower=[.65,.65];try{quality=['high','medium','low'].includes(localStorage.getItem(storage+':quality'))?localStorage.getItem(storage+':quality'):'high';stadiumAudio=localStorage.getItem(storage+':stadium-audio')!=='off'}catch{};view.setQuality?.(quality);FootballSound.setEnabled(stadiumAudio);let commentary=true,lastEvent='',lastScore=[0,0],lastSpoken=0,lastOwner=null;try{commentary=localStorage.getItem(storage+':commentary')!=='off'}catch{};function say(text){if(!commentary||!('speechSynthesis' in window)||document.hidden)return;try{speechSynthesis.cancel();const line=new SpeechSynthesisUtterance(text);line.lang=en?'en-GB':'ar-SA';line.rate=en?1.04:.96;line.pitch=1.02;const voices=speechSynthesis.getVoices();const voice=voices.find(v=>v.lang.toLowerCase()===(en?'en-gb':'ar-sa'))||voices.find(v=>v.lang.toLowerCase().startsWith(en?'en':'ar'));if(voice)line.voice=voice;speechSynthesis.speak(line);lastSpoken=performance.now();}catch{}}function commentButton(){const b=$('commentary');b.textContent=tr('التعليق الصوتي: ','Match commentary: ')+(commentary?tr('تشغيل','ON'):tr('إيقاف','OFF'));b.setAttribute('aria-pressed',String(commentary));b.disabled=!('speechSynthesis' in window);}
+function audioLabel(){const b=$('stadiumAudio');b.textContent=stadiumAudio?tr('تشغيل','ON'):tr('إيقاف','OFF');b.setAttribute('aria-pressed',String(stadiumAudio));$('quality').value=quality;}
+function charge(p){if(!shotStart[p])shotStart[p]=performance.now()||1;}
+function release(p,kind='shoot'){if(!shotStart[p])return;shotPower[p]=Math.max(.28,Math.min(1,(performance.now()-shotStart[p])/850+.22));shotStart[p]=0;edge[p][kind]=true;}
+const cameraModes=['broadcast','close','wide','reverse','goal','orbit','coach','femaleCoach','top'];const cameraNames={broadcast:['كاميرا بث','Broadcast camera'],close:['كاميرا قريبة','Close camera'],wide:['كاميرا واسعة','Wide camera'],reverse:['الجهة المقابلة','Reverse camera'],goal:['خلف المرمى','Behind goal'],orbit:['كاميرا محيطية','Orbit camera'],coach:['كاميرا مدرب القلعة','Castle coach camera'],femaleCoach:['كاميرا مدربة القمر الزمردي','Emerald Moon coach camera'],top:['كاميرا علوية','Top camera']};function cameraLabel(){let label=tr(...cameraNames[cameraMode]);$('camera').title=label;$('camera').setAttribute('aria-label',label);$('camera').disabled=view.type!=='3D'||!!intro;$('roster').disabled=view.type!=='3D';}
+function updatePortrait(el,id){if(!el||el.dataset.player===String(id))return;el.dataset.player=String(id);el.style.backgroundSize='';const slot=id%11;el.style.backgroundImage='url(/assets/football/'+(id<11?'castle':'emerald')+'-portraits.webp?v=1)';el.style.backgroundPosition=(slot%4*100/3)+'% '+(Math.floor(slot/4)*50)+'%';}
+function paintRoster(){if(rosterIndex===null)return;const team=Math.floor(rosterIndex/11),slot=rosterIndex%11;updatePortrait($('rosterPortrait'),rosterIndex);$('rosterName').textContent=playerName(rosterIndex);$('rosterDetails').textContent=(team?tr('القمر الزمردي · سيدات','Emerald Moon · Women'):tr('القلعة · رجال','Castle · Men'))+' • '+playerPosition(slot)+' • #'+(slot+1);view.inspect?.(rosterIndex);}
+function openRoster(){if(view.type!=='3D')return;rosterIndex=0;$('menu').hidden=true;$('rosterPanel').hidden=false;document.body.classList.add('roster-preview');paintRoster();}
+function closeRoster(){if(rosterIndex===null)return;rosterIndex=null;view.inspect?.(null);$('rosterPanel').hidden=true;$('menu').hidden=false;document.body.classList.remove('roster-preview');}
+function translate(){document.documentElement.lang=en?'en':'ar';document.documentElement.dir=en?'ltr':'rtl';document.querySelectorAll('[data-ar]').forEach(el=>el.textContent=en?el.dataset.en:el.dataset.ar);$('lang').textContent=en?'ع':'EN';$('renderMode').textContent=view.type==='3D'?tr('ثلاثي الأبعاد','3D'):tr('وضع ثنائي الأبعاد','2D fallback');buildTouch();commentButton();cameraLabel();audioLabel();paintRoster();if(intro)updateIntro();voiceLabels();}
+function settings(){return {mode:$('mode').value==='ai'?'ai':'local',minutes:+$('minutes').value,difficulty:$('difficulty').value};}
+function updateSettings(){const s=match.settings;$('mode').value=online?'online':s.mode;$('minutes').value=s.minutes;$('difficulty').value=s.difficulty;$('online').hidden=$('mode').value!=='online';$('start').hidden=$('mode').value==='online';}
+function snapshot(){return {version:1,record,commentary,quality,stadiumAudio,settings:match.settings,match:online?null:match.serialize(),savedAt:Date.now()};}
+function restore(s){if(!s||s.version!==1)throw Error('Invalid save');const m=s.match?Match.restore(s.match):new Match(s.settings);const r=s.record;if(!r||!Number.isInteger(r.played)||!Number.isInteger(r.wins)||r.played<0||r.wins<0||r.wins>r.played)throw Error('Invalid record');return {m,r,commentary:s.commentary!==false,quality:['high','medium','low'].includes(s.quality)?s.quality:quality,stadiumAudio:s.stadiumAudio!==false};}
+function persist(){if(online)return;try{localStorage.setItem(storage,JSON.stringify(snapshot()))}catch{}}
+function startIntro(elapsed=0){stepper.reset();intro={elapsed,announced:null};$('introOverlay').hidden=false;$('introSkip').hidden=online&&role==='guest';$('matchHud').hidden=true;$('touch').hidden=true;keys.clear();edge.forEach(i=>Object.keys(i).forEach(k=>delete i[k]));shotStart.fill(0);cameraLabel();FootballSound.ceremony(true);updateIntro();}
+function endIntro(cancel=false){if(!intro)return;stepper.reset();intro=null;FootballSound.ceremony(false);$('introOverlay').hidden=true;try{speechSynthesis.cancel()}catch{};keys.clear();shotStart.fill(0);touch.forEach(i=>Object.keys(i).forEach(k=>delete i[k]));edge.forEach(i=>Object.keys(i).forEach(k=>delete i[k]));remoteInput={};networkInput={};cameraLabel();if(!cancel&&running){$('matchHud').hidden=false;$('touch').hidden=false;lastEvent='';lastOwner=null;FootballSound.running(true);}}
+function updateIntro(){if(!intro)return null;const f=SakFootballIntro.frame(intro.elapsed),key=['names','coach'].includes(f.stage)?f.stage+'-'+f.id:f.stage,portrait=$('introPortrait');
+ if(f.stage==='names'){portrait.hidden=false;updatePortrait(portrait,f.id);$('introName').textContent=playerName(f.id);$('introDetail').textContent=(f.id<11?tr('فريق القلعة','Castle Men'):tr('فريق القمر الزمردي','Emerald Moon Women'))+' · '+playerPosition(f.id%11)+' · '+(f.id+1)+'/22';}
+ else if(f.stage==='coach'){portrait.hidden=false;portrait.dataset.player='coach-'+f.id;portrait.style.backgroundImage=f.id?'url(/assets/football/emerald-coach.webp?v=1)':'url(/assets/football/castle-coach.png)';portrait.style.backgroundPosition=f.id?'50% 28%':'53% 8%';portrait.style.backgroundSize='cover';$('introName').textContent=f.id?tr('مدربة القمر الزمردي','Emerald Moon head coach'):tr('مدرب القلعة','Castle head coach');$('introDetail').textContent=tr('تقديم الجهاز الفني','Introducing the coaching staff');}
+ else{portrait.hidden=true;$('introName').textContent=f.stage==='opening'?tr('تقديم الفريقين والحكام','Teams and match officials'):tr('الاستعداد لضربة البداية','Taking their positions');$('introDetail').textContent=f.stage==='opening'?tr('القلعة ضد القمر الزمردي','Castle vs Emerald Moon'):tr('توجه اللاعبين والحكام والمدربين إلى مواقعهم','Players, officials and coaches take their positions');}
+ if(intro.announced!==key){intro.announced=key;if(f.stage==='names')say(playerName(f.id));else if(f.stage==='opening')say(tr('أهلاً بكم. فريق القلعة أمام القمر الزمردي.','Welcome. Castle against Emerald Moon.'));else if(f.stage==='coach')say(f.id?tr('نرحب بمدربة فريق القمر الزمردي.','Please welcome the Emerald Moon head coach.'):tr('نرحب بمدرب فريق القلعة.','Please welcome the Castle head coach.'));else if(f.stage==='entry')say(tr('يتوجه الفريقان إلى مواقعهما.','Both teams are taking their positions.'));}
+ FootballSound.musicTick();return f;}
+function setMenu(open){const pausing=running&&!online&&$('mode').value!=='online';stepper.reset();if(open)endIntro(true);if(!open)closeRoster();$('menu').hidden=!open;running=!open&&!match.done;FootballSound.running(running);$('matchHud').hidden=open;shotStart.fill(0);keys.clear();touch.forEach(i=>Object.keys(i).forEach(k=>delete i[k]));edge.forEach(i=>Object.keys(i).forEach(k=>delete i[k]));$('touch').hidden=open; $('resume').hidden=match.done||!pausing&&match.time===0&&match.event==='kickoff'&&!online; $('cancelMatch').hidden=$('resume').hidden;if(open)persist();buildTouch();}
+function leaveFootball(event){
+ event.preventDefault();
+ if(!online)persist();
+ cancelRoom();disconnectGame();resetVoice();
+ FootballSound.ceremony(false);FootballSound.running(false);
+ window.speechSynthesis?.cancel();
+ if(window.parent===window)location.replace('/');
+ else window.parent.postMessage('sak-football-close',location.origin);
+}
+document.querySelector('.back').addEventListener('click',leaveFootball);
+$('cancelMatch').onclick=event=>{
+ match=new Match(match.settings);recorded=false;
+ leaveFootball(event);
+};
+function begin(){cancelRoom();disconnectGame();$('voiceControls').hidden=true;FootballSound.init();lastEvent='';lastScore=[0,0];online=false;role='';match=new Match(settings());recorded=false;updateSettings();setMenu(false);startIntro();persist();}
+try{const data=JSON.parse(localStorage.getItem(storage)||'null');if(data){const {m,r,commentary:c,quality:q,stadiumAudio:a}=restore(data);match=m;record=r;commentary=c;quality=q;stadiumAudio=a;view.setQuality?.(quality);FootballSound.setEnabled(stadiumAudio);recorded=m.done;}}catch{}
+updateSettings();translate();setMenu(true);
+function buildTouch(){const host=$('touch');host.replaceChildren();const dual=!online&&match.settings.mode==='local';host.classList.toggle('dual',dual);for(let p=0;p<(dual?2:1);p++){let panel=document.createElement('div');panel.className='touchpad';let stick=document.createElement('div');stick.className='stick';stick.setAttribute('aria-label',tr('عصا الحركة','Movement stick'));let knob=document.createElement('div');knob.className='knob';stick.append(knob);let pointer=null;function move(e){const r=stick.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width*.37),dy=(e.clientY-r.top-r.height/2)/(r.height*.37),m=Math.max(1,Math.hypot(dx,dy));touch[p].x=-dy/m;touch[p].z=dx/m;knob.style.transform='translate(calc(-50% + '+dx/m*r.width*.25+'px),calc(-50% + '+dy/m*r.height*.25+'px))';}stick.onpointerdown=e=>{e.preventDefault();pointer=e.pointerId;stick.setPointerCapture(pointer);move(e)};stick.onpointermove=e=>{if(pointer===e.pointerId)move(e)};const clear=e=>{if(pointer===e.pointerId){pointer=null;touch[p].x=touch[p].z=0;knob.style.transform='translate(-50%,-50%)'}};stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=clear;
+ let actions=document.createElement('div');actions.className='actions';for(const [key,ar,eng] of [['pass','تمرير / زحلقة','Pass / Slide'],['shoot','تسديد','Shoot'],['lob','أوفر','Lob'],['switch','تبديل','Switch'],['skill','مراوغة','Skill'],['sprint','سرعة','Sprint']]){let b=document.createElement('button');b.textContent=tr(ar,eng);b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(key==='sprint')touch[p][key]=true;else if(key==='shoot'||key==='lob')charge(p);else edge[p][key]=true};b.onpointerup=()=>{if(key==='sprint')touch[p][key]=false;if(key==='shoot'||key==='lob')release(p,key)};b.onpointercancel=b.onlostpointercapture=()=>{if(key==='sprint')touch[p][key]=false;if(key==='shoot'||key==='lob')shotStart[p]=0};actions.append(b);}panel.append(stick,actions);host.append(panel);}}
+const mapping=[{up:['KeyW','ArrowUp'],down:['KeyS','ArrowDown'],left:['KeyA','ArrowLeft'],right:['KeyD','ArrowRight'],pass:'KeyX',shoot:'KeyC',lob:'KeyV',switch:'KeyQ',skill:'KeyE',sprint:'ShiftLeft'},{up:['KeyI'],down:['KeyK'],left:['KeyJ'],right:['KeyL'],pass:'KeyN',shoot:'KeyM',lob:'KeyB',switch:'KeyO',skill:'KeyP',sprint:'KeyU'}];
+const used=new Set(mapping.flatMap(m=>Object.values(m).flat()).concat('ShiftRight','Escape'));window.addEventListener('keydown',e=>{if($('broadcastDialog')?.open)return;if(e.code==='Escape'&&!e.repeat){e.preventDefault();if(rosterIndex!==null){closeRoster();return}if(running)pause();else if(!$('resume').hidden&&!online)setMenu(false);else leaveFootball(e);return}if(!running||intro||!used.has(e.code))return;e.preventDefault();keys.add(e.code);if(!e.repeat)mapping.forEach((m,p)=>['pass','shoot','lob','switch','skill'].forEach(a=>{if(e.code===m[a]){if(a==='shoot'||a==='lob')charge(p);else edge[p][a]=true}}));});window.addEventListener('keyup',e=>{keys.delete(e.code);if(running&&!intro)mapping.forEach((m,p)=>{if(e.code===m.shoot||e.code===m.lob)release(p,e.code===m.lob?'lob':'shoot')})});window.addEventListener('blur',()=>{keys.clear();if(running&&!online)pause();});
+function read(p){const m=mapping[p],has=a=>a.some(k=>keys.has(k));let x=Number(has(m.up))-Number(has(m.down)),z=Number(has(m.right))-Number(has(m.left));let i={x,z,sprint:keys.has(m.sprint)||(p===0&&keys.has('ShiftRight'))||!!touch[p].sprint};if(Math.hypot(touch[p].x||0,touch[p].z||0)>.08){i.x=touch[p].x;i.z=touch[p].z;}const pads=Array.from(navigator.getGamepads?.()||[]).filter(Boolean),pad=pads[p];if(pad){const ax=pad.axes[0]||0,ay=pad.axes[1]||0;if(Math.hypot(ax,ay)>.17){i.x=-ay;i.z=ax;}i.sprint||=!!pad.buttons[5]?.pressed;for(const [k,n] of [['pass',0],['shoot',1],['lob',2],['switch',3],['skill',4]]){const pressed=!!pad.buttons[n]?.pressed;if(k==='shoot'||k==='lob'){if(pressed&&!padState[p][k])charge(p);if(!pressed&&padState[p][k])release(p,k);}else if(pressed&&!padState[p][k])edge[p][k]=true;padState[p][k]=pressed;}}
+ for(const k of ['pass','shoot','lob','switch','skill']){i[k]=!!edge[p][k];edge[p][k]=false;}if(i.shoot||i.lob)i.power=shotPower[p];return i;}
+function pause(){if(online){cancelRoom();disconnectGame();$('voiceControls').hidden=true;online=false;role='';$('onlineStatus').textContent=tr('تم إنهاء الاتصال','Connection closed');match=new Match();updateSettings();$('mode').value='online';$('mode').onchange();}setMenu(true);}
+$('quality').onchange=()=>{quality=$('quality').value;view.setQuality?.(quality);try{localStorage.setItem(storage+':quality',quality)}catch{}persist();};
+$('stadiumAudio').onclick=()=>{stadiumAudio=!stadiumAudio;FootballSound.setEnabled(stadiumAudio);try{localStorage.setItem(storage+':stadium-audio',stadiumAudio?'on':'off')}catch{}audioLabel();persist();};
+$('introSkip').onclick=()=>{if(intro&&(!online||role==='host'))endIntro();};$('camera').onclick=()=>{if(intro)return;cameraMode=cameraModes[(cameraModes.indexOf(cameraMode)+1)%cameraModes.length];view.setCamera?.(cameraMode);cameraLabel();};
+$('roster').onclick=openRoster;$('rosterPrev').onclick=()=>{if(rosterIndex!==null){rosterIndex=(rosterIndex+21)%22;paintRoster()}};$('rosterNext').onclick=()=>{if(rosterIndex!==null){rosterIndex=(rosterIndex+1)%22;paintRoster()}};$('rosterClose').onclick=closeRoster;
+$('commentary').onclick=()=>{commentary=!commentary;try{localStorage.setItem(storage+':commentary',commentary?'on':'off');if(!commentary)speechSynthesis.cancel();else say('English commentary is on.')}catch{}commentButton();};$('start').onclick=begin;$('resume').onclick=()=>{FootballSound.init();setMenu(false)};$('pause').onclick=pause;$('lang').onclick=()=>{en=!en;translate();};$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{}};$('mode').onchange=()=>{if($('mode').value!=='online'){cancelRoom();disconnectGame();resetVoice();}$('online').hidden=$('mode').value!=='online';$('start').hidden=!$('online').hidden;};
+let relay=null,relayTimer=null,roomSession=null,roomAbort=null,pollTimer=null,connectTimer=null,connectionEpoch=0;
+function voiceLabels(){
+ const mic=$('micToggle'),listen=$('listenToggle'),on=mic.getAttribute('aria-pressed')==='true',audible=listen.getAttribute('aria-pressed')==='true';
+ mic.textContent=on?tr('🎙 كتم','🎙 Mute'):tr('🎙 تحدث','🎙 Speak');
+ listen.textContent=audible?tr('🔊 الصوت','🔊 Voice'):tr('🔇 صامت','🔇 Quiet');
+ mic.setAttribute('aria-label',on?tr('كتم الميكروفون','Mute microphone'):tr('تشغيل الميكروفون','Enable microphone'));
+ listen.setAttribute('aria-label',audible?tr('كتم صوت الصديق','Mute friend'):tr('استماع للصديق','Listen to friend'));
+}
+function cancelRoom(){
+ clearTimeout(relayTimer);relayTimer=null;
+ ++connectionEpoch;clearTimeout(connectTimer);connectTimer=null;clearTimeout(pollTimer);pollTimer=null;roomAbort?.abort();roomAbort=null;
+ const previous=roomSession;roomSession=null;
+ if(previous?.hostKey)SakFootballRooms.request('close',{id:previous.id,hostKey:previous.hostKey}).catch(()=>{});
+ $('cancelConnection').hidden=true;
+}
+function resetVoice(){const audio=$('remoteVoice');audio.pause();audio.srcObject=null;$('micToggle').setAttribute('aria-pressed','false');$('voiceControls').hidden=true;$('voiceStatus').textContent='';voiceLabels();}
+function sendGame(data){(relay||link).send(data);}
+function disconnectGame(){relay?.close();relay=null;link.close();}
+function startRelay(epoch){
+ if(!current(epoch)||online||relay||!roomSession?.access)return;
+ const side=link.role;
+ link.close();
+ invitationReady(tr('محاولة الاتصال عبر الخادم بدون صوت…','Connecting via server without voice…'));
+ relay=new SakFootballRelay(roomSession,side,link.onMessage,link.onStatus);
+ relay.pump();
+}
+const link=new SakFootballLink((data)=>{
+ if(!online)return;
+ if(role==='host'&&!intro&&data.type==='input'&&data.input){const i=data.input;remoteInput={x:Math.max(-1,Math.min(1,Number(i.x)||0)),z:Math.max(-1,Math.min(1,Number(i.z)||0)),sprint:!!i.sprint,power:Math.max(.25,Math.min(1,Number(i.power)||.65)),pass:remoteInput.pass||!!i.pass,shoot:remoteInput.shoot||!!i.shoot,lob:remoteInput.lob||!!i.lob,switch:remoteInput.switch||!!i.switch,skill:remoteInput.skill||!!i.skill};lastRemote=performance.now();}
+ if(role==='guest'&&data.type==='state'){try{match=Match.restore(data.state);lastSnapshot=performance.now();if(!match.done&&!running){updateSettings();setMenu(false);}const elapsed=data.ceremony?.elapsed;if(Number.isFinite(elapsed)&&elapsed>=0&&elapsed<SakFootballIntro.END&&!match.done){if(!intro)startIntro(elapsed);else intro.elapsed=elapsed;}else if(intro)endIntro();}catch{}}
+},state=>{
+ const messages={connected:tr('تم الاتصال','Connected'),reconnecting:tr('استعادة الاتصال…','Reconnecting…'),failed:tr('تعذر الاتصال. حاول مجددًا أو استخدم الاتصال اليدوي.','Unable to connect. Try again or use manual connection.'),closed:tr('تم إنهاء الاتصال','Connection closed')};
+ $('onlineStatus').textContent=messages[state]||state;
+ if((state==='failed'||state==='closed')&&!online&&!relay&&roomSession?.access&&relayTimer){startRelay(connectionEpoch);return;}
+ if(state==='connected'&&(relay?.active||link.channel?.readyState==='open')){
+  if(!online){online=true;role=relay?relay.role:link.role;remoteInput={};networkInput={};lastSnapshot=lastRemote=performance.now();if(relay)roomSession=null;cancelRoom();$('voiceControls').hidden=!!relay;voiceLabels();
+   if(role==='host'){match=new Match({...settings(),mode:'local'});recorded=false;setMenu(false);startIntro();}else $('onlineStatus').textContent=tr('بانتظار المضيف','Waiting for host');}
+ }else if(['failed','closed'].includes(state)){const active=online;cancelRoom();online=false;role='';disconnectGame();resetVoice();if(active){match=new Match();updateSettings();$('mode').value='online';$('mode').onchange();setMenu(true);}}
+},stream=>{
+ const audio=$('remoteVoice');audio.srcObject=stream;
+ if(stream&&!audio.muted)audio.play().catch(()=>{$('voiceStatus').textContent=tr('اضغط زر الصوت للاستماع','Tap Voice to listen');});
+ if(!stream){audio.pause();$('micToggle').setAttribute('aria-pressed','false');voiceLabels();}
+});
+function prepareConnection(){
+ cancelRoom();disconnectGame();resetVoice();FootballSound.init();FootballSound.running(false);
+ const epoch=connectionEpoch;roomAbort=new AbortController();$('cancelConnection').hidden=false;$('onlineStatus').textContent=tr('جارٍ الاتصال…','Connecting…');
+ return {epoch,signal:roomAbort.signal};
+}
+function current(epoch){return epoch===connectionEpoch;}
+function failConnection(error,epoch){if(!current(epoch))return;$('onlineStatus').textContent=tr('تعذر الاتصال: ','Connection failed: ')+error.message;cancelRoom();disconnectGame();resetVoice();}
+function invitationReady(message){$('onlineStatus').textContent=message;}
+function watchConnection(epoch){
+ clearTimeout(relayTimer);
+ if(roomSession?.access)relayTimer=setTimeout(()=>startRelay(epoch),8500);
+ clearTimeout(connectTimer);if(!online&&current(epoch))connectTimer=setTimeout(()=>failConnection(Error(tr('انتهت مهلة الاتصال','Connection timed out')),epoch),35000);}
+async function pollRoom(epoch,signal,attempt=0){
+ if(!current(epoch)||!roomSession)return;
+ try{
+  const {answer}=await SakFootballRooms.request('poll',{id:roomSession.id,hostKey:roomSession.hostKey},signal);
+  if(!current(epoch))return;
+  if(answer){await link.finish(answer);if(current(epoch)){invitationReady(tr('تم قبول الدعوة، جارٍ الاتصال…','Invite accepted, connecting…'));watchConnection(epoch);}return;}
+  pollTimer=setTimeout(()=>pollRoom(epoch,signal),2000);
+ }catch(error){if(current(epoch)){if(attempt<2&&!/Room service 404|Room service 403/.test(error.message))pollTimer=setTimeout(()=>pollRoom(epoch,signal,attempt+1),2000);else failConnection(error,epoch);}}
+}
+$('host').onclick=async()=>{const {epoch,signal}=prepareConnection();try{
+ const offer=await link.offer();if(!current(epoch))return;
+ try{const created=await SakFootballRooms.request('create',{offer},signal);if(!current(epoch)){SakFootballRooms.request('close',{id:created.id,hostKey:created.hostKey}).catch(()=>{});return;}
+ roomSession={...created,access:created.hostKey};$('invitation').value=SakFootballRooms.invitationUrl(created.id);invitationReady(tr('شارك الرابط مع صديقك، بانتظار الانضمام','Share the link with your friend; waiting to join'));pollRoom(epoch,signal);
+ }catch(error){if(!current(epoch))return;$('manualConnection').open=true;$('invitation').value=offer;invitationReady(tr('خدمة الروابط غير متاحة؛ شارك رمز الدعوة اليدوي.','Link service unavailable; share the manual offer code.'));}
+ }catch(error){failConnection(error,epoch);}};
+$('joinRoom').onclick=async()=>{const id=SakFootballRooms.roomId($('invitation').value)||SakFootballRooms.roomId(location.href);if(!id){invitationReady(tr('الصق رابط الدعوة أولًا','Paste the invitation link first'));return;}
+ const {epoch,signal}=prepareConnection();try{const {offer}=await SakFootballRooms.request('offer',{id},signal);if(!current(epoch))return;
+ const answer=await link.answer(offer);if(!current(epoch))return;const response=await SakFootballRooms.request('answer',{id,answer,relay:true},signal);if(current(epoch)){roomSession={id,access:response.guestKey};invitationReady(tr('تم الانضمام، جارٍ الاتصال…','Joined, connecting…'));watchConnection(epoch);}
+ }catch(error){failConnection(error,epoch);}};
+$('manualHost').onclick=async()=>{const {epoch}=prepareConnection();try{const offer=await link.offer();if(current(epoch)){$('invitation').value=offer;invitationReady(tr('رمز الدعوة جاهز','Offer code ready'));}}catch(e){failConnection(e,epoch);}};
+$('join').onclick=async()=>{const value=$('invitation').value,{epoch}=prepareConnection();try{const answer=await link.answer(value);if(current(epoch)){$('invitation').value=answer;invitationReady(tr('أرسل رمز الرد للمضيف','Send the reply code to the host'));}}catch(e){failConnection(e,epoch);}};
+$('accept').onclick=async()=>{try{await link.finish($('invitation').value);if(!online){invitationReady(tr('جارٍ الاتصال…','Connecting…'));watchConnection(connectionEpoch);}}catch(e){invitationReady(tr('تعذر قبول الرمز: ','Invalid reply: ')+e.message);}};
+$('cancelConnection').onclick=()=>{cancelRoom();disconnectGame();resetVoice();invitationReady(tr('تم الإلغاء','Cancelled'));};
+$('copy').onclick=async()=>{const value=$('invitation').value;if(!value)return;try{await navigator.clipboard.writeText(value);invitationReady(tr('تم النسخ','Copied'));}catch{$('invitation').focus();$('invitation').select();}};
+$('shareRoom').onclick=async()=>{const value=$('invitation').value;if(!value)return;if(navigator.share){try{const id=SakFootballRooms.roomId(value);await navigator.share(id?{title:tr('دعوة مباراة سكاكر','Sakaker football invite'),url:SakFootballRooms.invitationUrl(id)}:{text:value});return;}catch(e){if(e.name==='AbortError')return;}}$('copy').click();};
+$('micToggle').onclick=async()=>{const button=$('micToggle');button.disabled=true;try{
+ const on=button.getAttribute('aria-pressed')!=='true';const active=await link.setMicrophone(on);button.setAttribute('aria-pressed',String(active));$('voiceStatus').textContent=active?tr('الميكروفون يعمل','Microphone on'):tr('الميكروفون مغلق','Microphone off');if(active&&!$('remoteVoice').muted)$('remoteVoice').play().catch(()=>{});
+ }catch{$('voiceStatus').textContent=tr('لم يتم تفعيل الميكروفون؛ تحقق من إذن المتصفح','Microphone not enabled; check browser permission');button.setAttribute('aria-pressed','false');}finally{button.disabled=false;voiceLabels();}};
+$('listenToggle').onclick=()=>{const audio=$('remoteVoice'),button=$('listenToggle');if(audio.paused&&!audio.muted&&audio.srcObject){audio.play().catch(()=>{});$('voiceStatus').textContent='';return;}audio.muted=!audio.muted;button.setAttribute('aria-pressed',String(!audio.muted));if(!audio.muted)audio.play().catch(()=>{});voiceLabels();};
+const incomingRoom=SakFootballRooms.roomId(location.href);if(incomingRoom){$('mode').value='online';$('mode').onchange();$('invitation').value=SakFootballRooms.invitationUrl(incomingRoom);$('onlineStatus').textContent=tr('دعوة مباراة جاهزة؛ اضغط انضمام','Match invitation ready; tap Join');}
+const drive=SakFootballDrive;function driveAction(f){return async()=>{try{$('driveStatus').textContent=tr('جارٍ التنفيذ…','Working…');await f();}catch(e){$('driveStatus').textContent=tr('تعذر إتمام العملية: ','Unable to complete: ')+e.message;}}}
+$('connect').onclick=driveAction(async()=>{$('driveStatus').textContent=await drive.connect()});$('disconnect').onclick=driveAction(async()=>{await drive.disconnect();$('driveStatus').textContent=tr('تم الفصل','Disconnected')});$('save').onclick=driveAction(async()=>{await drive.connect();const ok=await drive.save(snapshot(),()=>confirm(tr('استبدال النسخة السابقة في Drive؟','Replace previous Drive save?')));$('driveStatus').textContent=ok?tr('تم الحفظ','Saved'):tr('أُلغي','Canceled')});$('load').onclick=driveAction(async()=>{await drive.connect();const s=await drive.load();if(!s){$('driveStatus').textContent=tr('لا توجد نسخة محفوظة','No save found');return}const {m,r,commentary:c,quality:q,stadiumAudio:a}=restore(s);if(!confirm(tr('استبدال تقدمك الحالي؟','Replace current progress?')))return;match=m;record=r;commentary=c;quality=q;stadiumAudio=a;view.setQuality?.(quality);FootballSound.setEnabled(stadiumAudio);audioLabel();commentButton();recorded=m.done;updateSettings();setMenu(true);$('driveStatus').textContent=tr('تمت الاستعادة','Restored')});
+function setText(id,value){const el=$(id);if(el.textContent!==value)el.textContent=value;}
+function updatePlayerHUD(now){if(!running)return;const team=online&&role==='guest'?1:0,p=match.players[match.selected[team]];updatePortrait($('activePortrait'),p.id);setText('activePlayer',playerName(p.id)+' · '+playerPosition(p.n)+(match.ball.inHands&&match.ball.owner===p.id?tr(' · التسديد خلال ',' · Auto kick in ')+Math.ceil(Math.max(0,5-match.ball.holdTime))+tr(' ث',' s'):''));$('staminaFill').style.width=Math.round(p.stamina*100)+'%';$('powerFill').style.width=shotStart[0]?Math.min(100,Math.round((now-shotStart[0])/8.5+22))+'%':'0%';}
+function advance(dt,a,b){stepper.advance(match,dt,[a,b]);}
+// Keep the frame behind the menu without drawing all 22 rigs on every idle frame.
+let menuFrameNeeded=true;
+window.addEventListener('resize',()=>{menuFrameNeeded=true});
+$('quality').addEventListener('change',()=>{menuFrameNeeded=true});
+let prev=performance.now(),lastPersist=prev;function tick(now){requestAnimationFrame(tick);const realDt=Math.max(0,Math.min(1,(now-prev)/1000));let dt=Math.min(.2,realDt);prev=now;if(running&&intro){if(!online||role==='host'){intro.elapsed+=realDt;if(intro.elapsed>=SakFootballIntro.END)endIntro();}else if(now-lastSnapshot>15000)pause();if(intro){const f=updateIntro();if(online&&role==='host'&&now-lastSend>65){sendGame({type:'state',state:match.serialize(),ceremony:{elapsed:intro.elapsed}});lastSend=now;}view.render(match,dt,f);return;}}if(running){const first=read(0);if(online){if(role==='host'){if(now-lastRemote>700)remoteInput={};advance(dt,first,remoteInput);remoteInput.pass=remoteInput.shoot=remoteInput.lob=remoteInput.switch=remoteInput.skill=false;if(now-lastSend>65){sendGame({type:'state',state:match.serialize()});lastSend=now;}}else{networkInput={...first,pass:networkInput.pass||first.pass,shoot:networkInput.shoot||first.shoot,lob:networkInput.lob||first.lob,switch:networkInput.switch||first.switch,skill:networkInput.skill||first.skill};if(now-lastSend>32){sendGame({type:'input',input:networkInput});networkInput={};lastSend=now;}if(now-lastSnapshot>15000)pause();}}
+ else advance(dt,first,read(1));if(match.done){if(online&&role==='host')sendGame({type:'state',state:match.serialize()});if(!recorded&&!online){record.played++;if(match.score[0]>match.score[1])record.wins++;recorded=true;persist();}running=false;FootballSound.running(false);if(!online)setTimeout(()=>setMenu(true),1600);}if(now-lastPersist>5000){persist();lastPersist=now;}}
+ if(running&&match.event&&match.event!==lastEvent){FootballSound.cue(match.event);if(match.event==='goal'){const team=match.score[0]>lastScore[0]?0:1;const scorer=match.players.find(p=>p.team===team&&p.action==='celebrate');const name=playerName(scorer?.id??team*11+9),last=match.players[match.ball.lastPlayer];if(last&&last.team!==team){say(en?`Own goal by ${playerName(last.id)}! ${team?'Emerald Moon':'Castle'} benefits, score ${match.score[0]} to ${match.score[1]}.`:`هدف عكسي من ${playerName(last.id)} لصالح فريق ${team?'القمر الزمردي':'القلعة'}، والنتيجة ${match.score[0]} مقابل ${match.score[1]}.`);}else say(en?`Goal! ${name} scores for ${team?'Emerald Moon':'Castle'}! The score is ${match.score[0]} to ${match.score[1]}.`:`هدف! سجلت ${name} لفريق ${team?'القمر الزمردي':'القلعة'}، والنتيجة ${match.score[0]} مقابل ${match.score[1]}.`);}else if(match.event==='kickoff')say(en?'Welcome to Football. Castle against Emerald Moon. Kickoff!':'أهلاً بكم في مباراة القلعة أمام القمر الزمردي. ضربة البداية!');else if(match.event==='throwIn')say(tr('رمية تماس.','Throw-in.'));else if(match.event==='corner')say(tr('ضربة ركنية.','Corner kick.'));else if(match.event==='goalKick')say(tr('ضربة مرمى.','Goal kick.'));else if(match.event==='halftime')say(en?`Half time. Castle ${match.score[0]}, Emerald Moon ${match.score[1]}.`:`انتهى الشوط الأول. القلعة ${match.score[0]}، والقمر الزمردي ${match.score[1]}.`);}if(running&&match.ball.owner!==null&&match.ball.owner!==lastOwner&&now-lastSpoken>2600){const carrier=match.players[match.ball.owner];say(en?`${playerName(carrier.id)} has the ball.`:`الكرة مع ${playerName(carrier.id)}.`);}lastOwner=match.ball.owner;if(match.done&&lastEvent!=='fulltime'){FootballSound.cue('fulltime');say(en?'Full time. '+(match.score[0]===match.score[1]?'The match ends in a draw.':(match.score[0]>match.score[1]?'Castle':'Emerald Moon')+' wins the match.'):'انتهت المباراة. '+(match.score[0]===match.score[1]?'تعادل الفريقان.':(match.score[0]>match.score[1]?'فاز فريق القلعة.':'فاز فريق القمر الزمردي.')));}lastEvent=match.event;lastScore=[...match.score];const sec=Math.floor(match.time),m=String(Math.floor(sec/60)).padStart(2,'0'),s=String(sec%60).padStart(2,'0');setText('score',match.score.join(' : '));setText('clock',m+':'+s);setText('half',match.half===1?'1H':'2H');const pos=match.stats.possession,total=pos[0]+pos[1];const pc=total?Math.round(pos[0]/total*100):50;setText('stats',tr('تسديدات ','Shots ')+match.stats.shots.join('–')+' · '+tr('استحواذ ','Possession ')+pc+'%–'+(100-pc)+'%');updatePlayerHUD(now);const events={kickoff:tr('ضربة البداية','Kickoff'),goal:tr('هدف!','GOAL!'),halftime:tr('استراحة الشوط الأول','Half time'),restart:tr('استئناف اللعب','Restart'),throwIn:tr('رمية تماس','Throw-in'),corner:tr('ضربة ركنية','Corner kick'),goalKick:tr('ضربة مرمى','Goal kick'),fulltime:tr('نهاية المباراة','Full time')};setText('event',events[match.event]||'');
+ const live=running||rosterIndex!==null;
+ if(live||menuFrameNeeded)view.render(match,dt);
+ menuFrameNeeded=live;
+}
+window.addEventListener('pagehide',()=>{FootballSound.ceremony(false);persist();cancelRoom();disconnectGame()});window.addEventListener('visibilitychange',()=>{if(document.hidden&&!online&&running)pause()});requestAnimationFrame(tick);
+window.SakFootball={getIntroState:()=>intro?SakFootballIntro.frame(intro.elapsed):null,getOfficials:()=>view.getOfficials?.()||[],getState:()=>match.serialize(),getRenderMode:()=>view.type,getRoster:()=>view.getRoster?.()||[],getPlayerNames:()=>playerNames.map(team=>[...team]),getCamera:()=>cameraMode,getFaceMode:()=>'anime',getCoachState:(team=0)=>view.getCoachState?.(team),getQuality:()=>quality,getOnlineState:()=>({connected:online,role,channel:link.channel?.readyState||'closed',microphone:!!link.mic?.getAudioTracks().some(t=>t.readyState==='live'),remoteAudio:!!$('remoteVoice').srcObject?.getAudioTracks().some(t=>t.readyState==='live')})};
+})();
