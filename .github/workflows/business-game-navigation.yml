@@ -1,0 +1,57 @@
+name: Sakaker Business game navigation
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - '*.html'
+      - 'assets/business-*.js'
+      - 'assets/pong-*.js'
+      - 'assets/pong-pro.css'
+      - 'assets/solitaire/**'
+      - 'assets/football/**'
+      - 'assets/billiards.js'
+      - 'assets/castle-games.js'
+      - 'assets/chess/**'
+      - 'tests/business-*.py'
+      - 'tests/business-game-navigation.cjs'
+      - '.github/assets/chess-launcher.html'
+      - '.github/scripts/ensure_chess_launcher.py'
+      - '.github/workflows/business-game-navigation.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - '*.html'
+      - 'assets/business-*.js'
+      - 'assets/pong-*.js'
+      - 'assets/pong-pro.css'
+      - 'assets/solitaire/**'
+      - 'assets/football/**'
+      - 'assets/billiards.js'
+      - 'assets/castle-games.js'
+      - 'assets/chess/**'
+      - 'tests/business-game-navigation.cjs'
+      - '.github/scripts/ensure_chess_launcher.py'
+      - '.github/workflows/business-game-navigation.yml'
+permissions:
+  contents: read
+jobs:
+  game-navigation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright@1.52.0 && npx playwright install --with-deps chromium
+      - run: |
+          node --check assets/business-game-host.js
+          node --check assets/business-entertainment.js
+          node --check assets/business-game-navigation.js
+          node tests/business-game-navigation.cjs
+      - run: |
+          node tests/football-core.cjs
+          node tests/football-models.cjs
+          node assets/chess/verify.mjs
+          node assets/chess/verify-premium.mjs

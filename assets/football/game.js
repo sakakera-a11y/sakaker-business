@@ -48,7 +48,7 @@ function leaveFootball(event){
  cancelRoom();disconnectGame();resetVoice();
  FootballSound.ceremony(false);FootballSound.running(false);
  window.speechSynthesis?.cancel();
- if(window.parent===window)location.replace('/');
+ if(window.parent===window){if(window.SakBusinessGameNavigation)window.SakBusinessGameNavigation.leave();else location.replace('/');}
  else window.parent.postMessage('sak-football-close',location.origin);
 }
 document.querySelector('.back').addEventListener('click',leaveFootball);
