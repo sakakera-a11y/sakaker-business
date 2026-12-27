@@ -63,6 +63,7 @@ section .active{background:#15463b;color:#ffe5a3;border-color:#e2ba69;box-shadow
 </dialog>
 <dialog id="rules"><h2 id="heading"></h2><p id="instructions"></p><button id="ok"></button></dialog>
 <dialog id="end"><h2 id="result"></h2><p id="reason"></p><button id="again"></button><button id="leave"></button></dialog>
+<script src="/assets/business-game-navigation.js?v=1"></script>
 <script src="/assets/billiards.js?v=1"></script>
 <script>
 'use strict';
@@ -114,6 +115,7 @@ function exit(){
  if(net&&!confirm(t('مغادرة المباراة وإغلاق الغرفة؟','Leave and close the room?')))return;
  disconnect();
  if(parent!==window)parent.postMessage('sak-pool-close',location.origin);
+ else if(window.SakBusinessGameNavigation)window.SakBusinessGameNavigation.leave();
  else location.assign('/');
 }
 function computer(){
