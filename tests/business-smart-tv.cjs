@@ -18,8 +18,26 @@ const fixture='<!doctype html><html lang="en"><head><meta charset="utf-8">'+extr
  await page.route('**/api/v1/channels/*.json',r=>{details++;return r.fulfill({json:{streams:[]}})});
  await page.goto('https://sakaker.local/fixture.html');
  assert.equal(search,0);assert.match(await page.locator('#sakBusinessTvPreviewName').textContent(),/#1/);
+ assert.equal(await page.locator('#sakBusinessTvInspect').isVisible(),false);
+ assert.equal(await page.locator('.sak-business-tv-preview:visible').count(),0);
+ assert.equal(await page.locator('#sakBusinessTvWatch').isVisible(),false);
  await page.locator('#liveFlasher').click();
  await page.waitForFunction(()=>document.querySelectorAll('[data-channel-number]').length===5);
+ assert.equal(search,1);
+ assert.equal(await page.locator('#livePopup #sakBusinessTvInspect').isVisible(),true);
+ assert.equal(await page.locator('#livePopup .sak-business-tv-preview:visible').count(),5);
+ // Even if a later layout script moves a preview node to the home page, it must remain hidden.
+ await page.evaluate(()=>{const panel=document.querySelector('#sakBusinessTvInspect'),host=panel.parentNode,next=panel.nextSibling;document.body.append(panel);window.__restorePreview=()=>host.insertBefore(panel,next);});
+ assert.equal(await page.locator('#sakBusinessTvInspect').isVisible(),false);
+ await page.evaluate(()=>window.__restorePreview());
+ assert.equal(await page.locator('#sakBusinessTvInspect').isVisible(),true);
+ await page.evaluate(()=>document.getElementById('livePopup').style.display='none');
+ await page.waitForFunction(()=>document.getElementById('livePopup').dataset.sakTvDirectoryOpen==='false');
+ assert.equal(await page.locator('#sakBusinessTvInspect').isVisible(),false);
+ assert.equal(await page.locator('.sak-business-tv-preview:visible').count(),0);
+ await page.locator('#liveFlasher').click();
+ await page.waitForFunction(()=>document.getElementById('livePopup').dataset.sakTvDirectoryOpen==='true');
+ assert.equal(await page.locator('#sakBusinessTvInspect').isVisible(),true);
  assert.equal(search,1);
  assert.deepEqual(await page.locator('[data-channel-number]').evaluateAll(xs=>xs.map(x=>x.dataset.channelId)),['sakaker-primary-tv','dw','sport','other','official']);
  const input=page.locator('#sakGlobalLiveSearch');
@@ -46,7 +64,7 @@ const fixture='<!doctype html><html lang="en"><head><meta charset="utf-8">'+extr
  await page.locator('#sakBusinessTvSavedFrame').waitFor({state:'attached'});assert.match(await page.locator('#sakGlobalPlayerTitle').textContent(),/#1/);
  await page.locator('#sakGlobalPlayerClose').click();assert.equal(await page.locator('#sakBusinessTvSavedFrame').count(),0);
  assert.deepEqual(errors,[]);
- console.log('PASS Smart TV',width,height,'numbering, DW, family filter, preview, category, remote, favorite, resume, primary');await page.close();
+ console.log('PASS Smart TV',width,height,'numbering, DW, family filter, preview inside popup only, category, remote, favorite, resume, primary');await page.close();
  }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

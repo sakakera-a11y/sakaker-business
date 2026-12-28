@@ -8404,7 +8404,7 @@ html body #sakGlobalStreamDetails{
     const control=el('sakBusinessTvControls'),box=el('sakGlobalPlayerBox');if(control&&box){const hide=box.classList.contains('sak-business-tv-hide');control.textContent=hide?tr('Show controls','إظهار التحكم'):tr('Hide controls','إخفاء التحكم');control.setAttribute('aria-expanded',String(!hide));}
     const fav=el('sakBusinessTvFavorite');if(fav){fav.textContent=favorites[selected.id]?tr('★ Saved','★ محفوظة'):tr('☆ Favorite','☆ المفضلة');fav.setAttribute('aria-pressed',String(!!favorites[selected.id]))}
   }
-  function inspect(ch){preview=ch;updateTV();el('sakBusinessTvInspect')?.scrollIntoView({block:'nearest'});el('sakBusinessTvWatch')?.focus({preventScroll:true})}
+  function inspect(ch){if(!el('livePopup')?.matches('[data-sak-tv-directory-open="true"]')||document.body.classList.contains('locked'))return;preview=ch;updateTV();el('sakBusinessTvInspect')?.scrollIntoView({block:'nearest'});el('sakBusinessTvWatch')?.focus({preventScroll:true})}
   async function tune(value){
     if(document.body.classList.contains('locked'))return;
     const ticket=++tuneRequest,raw=digits(value),n=/^[0-9]+$/.test(raw)?Number(raw):0;
@@ -10699,8 +10699,13 @@ html body #sakGlobalStreamDetails{
     document.getElementById('livePopup');
 
   if(livePopup){
+    // Fail closed: preview controls are available only while the actual directory is open.
+    const syncPreviewVisibility=()=>{const style=getComputedStyle(livePopup);livePopup.dataset.sakTvDirectoryOpen=String(style.display!=='none'&&style.visibility!=='hidden');};
+    syncPreviewVisibility();
+    new MutationObserver(syncPreviewVisibility).observe(document.body,{attributes:true,attributeFilter:['class']});
     new MutationObserver(
       async function(){
+        syncPreviewVisibility();
         if(
           getComputedStyle(livePopup)
             .display !== 'none' &&
@@ -13364,6 +13369,12 @@ html body #sakGlobalPlayerBox:is(:fullscreen,.sak-business-tv-expanded) #sakGlob
 html body #sakGlobalLiveHeader{position:relative!important;top:auto!important}
 html body .sak-global-channel-card{height:auto!important;min-height:140px!important;max-height:none!important;overflow:visible!important;transform:none!important}
 html body .sak-business-tv-preview{flex-shrink:0}
+
+/* Preview belongs exclusively to the live directory, never the main page/dock. */
+html body :is(#sakBusinessTvInspect,.sak-business-tv-preview,#sakBusinessTvWatch,#sakBusinessTvResume){display:none!important}
+html body:not(.locked):not(.sak-global-player-open) #livePopup[data-sak-tv-directory-open="true"] #liveVideosContainer #sakGlobalLiveHeader #sakBusinessTvInspect{display:flex!important}
+html body:not(.locked):not(.sak-global-player-open) #livePopup[data-sak-tv-directory-open="true"] #liveVideosContainer #sakGlobalLiveHeader #sakBusinessTvInspect :is(#sakBusinessTvWatch,#sakBusinessTvResume),
+html body:not(.locked):not(.sak-global-player-open) #livePopup[data-sak-tv-directory-open="true"] #liveVideosContainer #sakGlobalLiveResults .sak-business-tv-preview{display:inline-flex!important;align-items:center;justify-content:center}
 </style>
 </body>
 </html>
