@@ -7,6 +7,7 @@
 <meta name="description" content="المحطة الترفيهية واستديو الموسيقى وقنوات مباشرة على سكاكر بزنس. Entertainment Station, Music Studio and Live Channels on Sakaker Business.">
 <meta property="og:title" content="المحطة الترفيهية واستديو الموسيقى وقنوات مباشرة | Sakaker Business">
 
+<link rel="preload" as="image" href="/assets/background/business-poster.webp" fetchpriority="high">
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 \n<style id="sakaker-business-music-login-lock">\n/* اخفاء ايقونة الموسيقى وتعطيل نافذتها طوال بقاء الموقع مقفلاً قبل تسجيل الدخول */\nbody.locked #emeraldMusicHost,\nbody.locked #emeraldMusicHost #emOpenBtn,\nbody.locked #emeraldMusicHost #emPanel,
@@ -16,18 +17,21 @@ body.locked #sakakerLoginVideoSound{\n  display:none !important;\n  visibility:h
      SAKAKER BUSINESS — VIDEO BACKGROUND
      خلفية فيديو موحدة لصفحة الدخول والموقع
      ========================================================= -->
-<video id="sakakerBackgroundVideo" autoplay muted loop playsinline webkit-playsinline preload="metadata" poster="https://raw.githubusercontent.com/sakakera-a11y/sakaker-business/main/ChatGPT%20Image%20Sep%201%2C%202026%2C%2001_05_51%20PM.png" aria-hidden="true" tabindex="-1">
+<video id="sakakerBackgroundVideo" autoplay muted loop playsinline webkit-playsinline preload="metadata" poster="/assets/background/business-poster.webp" aria-hidden="true" tabindex="-1">
   <source data-src="/assets/background/business-background.mp4?v=20260930" type="video/mp4">
 </video>
 <script id="sak-business-background-loader">
 (()=>{
  const video=document.getElementById('sakakerBackgroundVideo'),source=video?.querySelector('source[data-src]');
  if(!video||!source)return;
- const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(reduced||navigator.connection?.saveData){video.autoplay=false;return;}
- const start=()=>{source.src=source.dataset.src;video.load();if(!document.hidden)video.play().catch(()=>{});};
- if('requestIdleCallback' in window)requestIdleCallback(start,{timeout:1500});
- else window.addEventListener('load',start,{once:true});
+ const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches||navigator.connection?.saveData;
+ if(reduced()){video.autoplay=false;return;}
+ let pageReady=false,scheduled=false;
+ const start=()=>{scheduled=false;if(document.hidden||reduced()||source.hasAttribute('src'))return;source.src=source.dataset.src;video.load();video.play().catch(()=>{});};
+ const schedule=()=>{if(!pageReady||scheduled||document.hidden||source.hasAttribute('src')||reduced())return;scheduled=true;if('requestIdleCallback' in window)requestIdleCallback(start,{timeout:2500});else setTimeout(start,0);};
+ const loaded=()=>setTimeout(()=>{pageReady=true;schedule();},1200);
+ if(document.readyState==='complete')loaded();else window.addEventListener('load',loaded,{once:true});
+ document.addEventListener('visibilitychange',schedule,{passive:true});
 })();
 </script>
 <style id="sakaker-video-background-style">
@@ -582,8 +586,8 @@ html body #loginOverlay #loginPaypalInner form{
 <!-- =========================================================
      LOGIN ONLY VIDEO BACKGROUND — added without changing the site logic
      ========================================================= -->
-<video id="sakakerLoginVideo" autoplay muted loop playsinline webkit-playsinline preload="metadata" aria-hidden="true" tabindex="-1">
-  <source src="https://raw.githubusercontent.com/sakakera-a11y/sakaker-business/main/gemini_generated_video_c4ac39f9.mp4" type="video/mp4">
+<video id="sakakerLoginVideo" muted loop playsinline webkit-playsinline preload="none" aria-hidden="true" tabindex="-1">
+  <source data-src="/gemini_generated_video_c4ac39f9.mp4" type="video/mp4">
 </video>
 <style id="sakaker-login-video-only-style">
 #sakakerLoginVideo{
@@ -632,36 +636,38 @@ body:not(.locked) #sakakerLoginVideoControls{display:none!important;}
 </style>
 <script id="sakaker-login-video-only-script">
 (()=>{
-  const video=document.getElementById('sakakerLoginVideo');
-  if(!video)return;
+  const video=document.getElementById('sakakerLoginVideo'),source=video?.querySelector('source[data-src]');
+  if(!video||!source)return;
+  let dismissed=false,requestedAudio=false;
+  const locked=()=>document.body.classList.contains('locked');
+  const visible=()=>getComputedStyle(video).visibility==='visible'&&getComputedStyle(video).display!=='none';
+  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches||navigator.connection?.saveData;
+  const stop=(release=false)=>{video.pause();if(release&&source.hasAttribute('src')){source.removeAttribute('src');video.load();}};
+  const sync=()=>{
+    if(!locked()||dismissed){stop(true);return;}
+    if(document.hidden||(!requestedAudio&&(!visible()||reduced()))){stop();return;}
+    if(!source.hasAttribute('src')){source.src=source.dataset.src;video.load();}
+    video.play().catch(()=>{});
+  };
   const setup=()=>{
     const overlay=document.getElementById('loginOverlay');
     if(!overlay||document.getElementById('sakakerLoginVideoControls'))return;
     const controls=document.createElement('div');
     controls.id='sakakerLoginVideoControls';
-    controls.innerHTML=`
-      <button type="button" id="sakakerLoginVideoClose" aria-label="إغلاق الفيديو" title="إغلاق الفيديو">✕</button>
-      <button type="button" id="sakakerLoginVideoSound" aria-label="تشغيل الصوت" title="تشغيل الصوت">🔇</button>
-    `;
+    controls.innerHTML='<button type="button" id="sakakerLoginVideoClose" aria-label="إغلاق الفيديو" title="إغلاق الفيديو">✕</button><button type="button" id="sakakerLoginVideoSound" aria-label="تشغيل الصوت" title="تشغيل الصوت">🔇</button>';
     overlay.appendChild(controls);
-    const close=document.getElementById('sakakerLoginVideoClose');
-    const sound=document.getElementById('sakakerLoginVideoSound');
-    close.addEventListener('click',()=>{
-      video.pause();
-      video.style.display='none';
-      controls.style.display='none';
-    });
+    const close=document.getElementById('sakakerLoginVideoClose'),sound=document.getElementById('sakakerLoginVideoSound');
+    close.addEventListener('click',()=>{dismissed=true;requestedAudio=false;video.muted=true;stop(true);video.style.display='none';controls.style.setProperty('display','none','important');});
     sound.addEventListener('click',()=>{
-      video.muted=!video.muted;
-      sound.textContent=video.muted?'🔇':'🔊';
-      sound.setAttribute('aria-label',video.muted?'تشغيل الصوت':'كتم الصوت');
-      sound.title=video.muted?'تشغيل الصوت':'كتم الصوت';
-      if(!video.muted)video.play().catch(()=>{});
+      requestedAudio=video.muted;video.muted=!requestedAudio;
+      sound.textContent=video.muted?'🔇':'🔊';sound.setAttribute('aria-label',video.muted?'تشغيل الصوت':'كتم الصوت');sound.title=video.muted?'تشغيل الصوت':'كتم الصوت';
+      sync();
     });
-    video.play().catch(()=>{});
+    new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+    document.addEventListener('visibilitychange',sync,{passive:true});window.addEventListener('pagehide',()=>stop(),{passive:true});window.addEventListener('pageshow',sync,{passive:true});
+    sync();
   };
-  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});
-  else setup();
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
 })();
 </script>
 
@@ -12604,7 +12610,7 @@ html body #videoOverlay:not([style*="display: flex"]){content-visibility:auto;}
  video.setAttribute('controlslist','nodownload noplaybackrate noremoteplayback');
  const sync=()=>{
    if(document.hidden){if(!video.paused)video.pause();}
-   else if(!document.body.classList.contains('locked') || video.autoplay){video.play().catch(()=>{});}
+   else if(video.querySelector('source[src]')&&(!document.body.classList.contains('locked') || video.autoplay)){video.play().catch(()=>{});}
  };
  document.addEventListener('visibilitychange',sync,{passive:true});
  window.addEventListener('pageshow',sync,{passive:true});
@@ -13376,5 +13382,42 @@ html body:not(.locked):not(.sak-global-player-open) #livePopup[data-sak-tv-direc
 html body:not(.locked):not(.sak-global-player-open) #livePopup[data-sak-tv-directory-open="true"] #liveVideosContainer #sakGlobalLiveHeader #sakBusinessTvInspect :is(#sakBusinessTvWatch,#sakBusinessTvResume),
 html body:not(.locked):not(.sak-global-player-open) #livePopup[data-sak-tv-directory-open="true"] #liveVideosContainer #sakGlobalLiveResults .sak-business-tv-preview{display:inline-flex!important;align-items:center;justify-content:center}
 </style>
+<style id="sak-business-app-offer-style">
+#sakBusinessAppOffer[hidden]{display:none!important}
+#sakBusinessAppOffer{box-sizing:border-box;display:grid;gap:7px;padding:10px 12px;margin:12px auto 0;max-width:100%;border:1px solid #8fe5cf80;border-radius:14px;background:#092b35f5;color:#f2fffc;font:13px/1.5 Tahoma,Arial,sans-serif;text-align:start;box-shadow:0 6px 24px #0005}
+#sakBusinessAppOffer strong{font-size:14px;color:#c9ffec}
+#sakBusinessAppOffer p{margin:0;font-size:12px}
+#sakBusinessAppOffer .sak-app-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#sakBusinessAppOffer :is(a,button){min-height:38px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding:6px 12px;border-radius:9px;cursor:pointer;font:inherit;text-decoration:none}
+#sakBusinessAppOffer a{background:#b6f5dc;color:#0b322b;font-weight:bold;border:1px solid #b6f5dc}
+#sakBusinessAppOffer button{background:transparent;color:#e6fcf4;border:1px solid #8fe5cf80}
+#sakBusinessAppOffer :focus-visible{outline:2px solid #ffe6a1;outline-offset:2px}
+html body:not(.locked)>#sakBusinessAppOffer{position:fixed;top:max(56px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(340px,calc(100vw - 28px));z-index:1100;margin:0;pointer-events:auto}
+</style>
+<aside id="sakBusinessAppOffer" hidden aria-labelledby="sakBusinessAppTitle">
+<strong id="sakBusinessAppTitle"></strong><p id="sakBusinessAppNote"></p>
+<div class="sak-app-actions"><a id="sakBusinessAppDownload" href="/business.apk" download="business.apk"></a><button type="button" id="sakBusinessAppLater"></button></div>
+</aside>
+<script id="sak-business-app-offer">
+(()=>{
+ const offer=document.getElementById('sakBusinessAppOffer'),overlay=document.getElementById('loginOverlay'),landing=document.getElementById('memberLanding');
+ if(!offer||!overlay||!landing)return;
+ const android=/Android/i.test(navigator.userAgent)||navigator.userAgentData?.platform==='Android';
+ const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||document.referrer.startsWith('android-app://co.sakaker.business');
+ if(!android||installed)return;
+ const key='sakaker-business-app-offer-v1';let finished=false;
+ try{finished=sessionStorage.getItem(key)==='1';}catch(e){}
+ if(finished)return;
+ const title=document.getElementById('sakBusinessAppTitle'),note=document.getElementById('sakBusinessAppNote'),download=document.getElementById('sakBusinessAppDownload'),later=document.getElementById('sakBusinessAppLater');
+ function localize(){const en=document.documentElement.lang==='en';title.textContent=en?'Sakaker Business app':'تطبيق سكاكر بزنس';note.textContent=en?'Android · Official APK · about 10 MB':'Android · ملف التطبيق الرسمي · نحو 10 ميغابايت';download.textContent=en?'Download app':'تحميل التطبيق';later.textContent=en?'Later':'لاحقًا';offer.dir=en?'ltr':'rtl';}
+ function hide(){finished=true;offer.hidden=true;try{sessionStorage.setItem(key,'1');}catch(e){}}
+ function sync(){if(finished)return;const locked=document.body.classList.contains('locked'),target=locked?landing:document.body;if(offer.parentNode!==target)target.append(offer);offer.hidden=locked&&overlay.dataset.authView!=='home';}
+ download.addEventListener('click',hide);later.addEventListener('click',hide);localize();
+ new MutationObserver(localize).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ new MutationObserver(sync).observe(document.body,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(sync).observe(overlay,{attributes:true,attributeFilter:['data-auth-view']});
+ sync();
+})();
+</script>
 </body>
 </html>

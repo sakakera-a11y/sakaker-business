@@ -15,6 +15,7 @@ on:
       - 'tests/business-*.py'
       - 'tests/business-game-navigation.cjs'
       - 'tests/business-smart-tv.cjs'
+      - 'tests/business-visit.cjs'
       - '.github/assets/chess-launcher.html'
       - '.github/scripts/ensure_chess_launcher.py'
       - '.github/workflows/business-game-navigation.yml'
@@ -33,6 +34,7 @@ on:
       - 'assets/chess/**'
       - 'tests/business-game-navigation.cjs'
       - 'tests/business-smart-tv.cjs'
+      - 'tests/business-visit.cjs'
       - '.github/scripts/ensure_chess_launcher.py'
       - '.github/workflows/business-game-navigation.yml'
 permissions:
@@ -53,6 +55,7 @@ jobs:
           node --check assets/business-game-navigation.js
           node tests/business-game-navigation.cjs
           node tests/business-smart-tv.cjs
+          node tests/business-visit.cjs
       - run: |
           node tests/football-core.cjs
           node tests/football-models.cjs
