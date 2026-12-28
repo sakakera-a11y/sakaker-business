@@ -42,6 +42,7 @@ jobs:
             sleep 1
           done
           lhci autorun
+          node -e 'const fs=require("fs");for(const f of fs.readdirSync("lhci_reports").filter(x=>x.endsWith(".json"))){const j=JSON.parse(fs.readFileSync("lhci_reports/"+f));if(j.categories?.performance)console.log("Lighthouse performance score="+Math.round(j.categories.performance.score*100)+" LCP="+Math.round(j.audits["largest-contentful-paint"].numericValue)+"ms TBT="+Math.round(j.audits["total-blocking-time"].numericValue)+"ms");}'
       - name: Save performance reports
         if: always()
         uses: actions/upload-artifact@v4

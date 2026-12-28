@@ -23,11 +23,14 @@ body.locked #sakakerLoginVideoSound{\n  display:none !important;\n  visibility:h
 (()=>{
  const video=document.getElementById('sakakerBackgroundVideo'),source=video?.querySelector('source[data-src]');
  if(!video||!source)return;
- const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- if(reduced||navigator.connection?.saveData){video.autoplay=false;return;}
- const start=()=>{source.src=source.dataset.src;video.load();if(!document.hidden)video.play().catch(()=>{});};
- if('requestIdleCallback' in window)requestIdleCallback(start,{timeout:1500});
- else window.addEventListener('load',start,{once:true});
+ const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches||navigator.connection?.saveData;
+ if(reduced()){video.autoplay=false;return;}
+ let pageReady=false,scheduled=false;
+ const start=()=>{scheduled=false;if(document.hidden||reduced()||source.hasAttribute('src'))return;source.src=source.dataset.src;video.load();video.play().catch(()=>{});};
+ const schedule=()=>{if(!pageReady||scheduled||document.hidden||source.hasAttribute('src')||reduced())return;scheduled=true;if('requestIdleCallback' in window)requestIdleCallback(start,{timeout:2500});else setTimeout(start,0);};
+ const loaded=()=>setTimeout(()=>{pageReady=true;schedule();},1200);
+ if(document.readyState==='complete')loaded();else window.addEventListener('load',loaded,{once:true});
+ document.addEventListener('visibilitychange',schedule,{passive:true});
 })();
 </script>
 <style id="sakaker-video-background-style">
