@@ -2,7 +2,11 @@ const {chromium}=require('playwright');
 const fs=require('node:fs'),assert=require('node:assert/strict');
 const html=fs.readFileSync('index.html','utf8');
 const extract=(tag,id)=>html.match(new RegExp('<'+tag+' id="'+id+'">[\\s\\S]*?<\\/'+tag+'>'))[0];
-const fixture='<!doctype html><html lang="en"><head><meta charset="utf-8">'+extract('style','sakaker-global-live-directory-final')+extract('style','sakaker-business-smart-tv')+'<style>body{background:#09242a;color:white}#livePopup{display:none}#sakGlobalPlayerOverlay{display:none;position:fixed;inset:0;background:#082126;z-index:999}#sakGlobalPlayerBox{max-height:95vh;overflow:auto;background:#09242a}#sakGlobalVideoWrap{position:relative;min-height:130px}</style></head><body><button id="liveFlasher" onclick="document.getElementById(\'livePopup\').style.display=\'block\'">TV</button><div id="livePopup"><div id="liveVideosContainer"></div></div>'+extract('script','sakaker-global-live-directory-js')+'</body></html>';
+// Use the production deferred tag and serve its exact source in the isolated TV fixture.
+const directoryTag=html.match(/<script\b[^>]*\bid="sakaker-global-live-directory-js"[^>]*><\/script>/)?.[0];
+assert.ok(directoryTag && /\bdefer\b/.test(directoryTag));
+const directoryPath=directoryTag.match(/src="(\/assets\/business-live-directory-v\d+\.js)"/)[1];
+const fixture='<!doctype html><html lang="en"><head><meta charset="utf-8">'+extract('style','sakaker-global-live-directory-final')+extract('style','sakaker-business-smart-tv')+'<style>body{background:#09242a;color:white}#livePopup{display:none}#sakGlobalPlayerOverlay{display:none;position:fixed;inset:0;background:#082126;z-index:999}#sakGlobalPlayerBox{max-height:95vh;overflow:auto;background:#09242a}#sakGlobalVideoWrap{position:relative;min-height:130px}</style></head><body><button id="liveFlasher" onclick="document.getElementById(\'livePopup\').style.display=\'block\'">TV</button><div id="livePopup"><div id="liveVideosContainer"></div></div>'+directoryTag+'</body></html>';
 (async()=>{
  const browser=await chromium.launch({headless:true});
  try{
@@ -11,6 +15,7 @@ const fixture='<!doctype html><html lang="en"><head><meta charset="utf-8">'+extr
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let search=0,details=0;
  await page.route('**/*',r=>r.abort());
+ await page.route('https://sakaker.local'+directoryPath,r=>r.fulfill({contentType:'text/javascript',path:directoryPath.slice(1)}));
  await page.route('**/fixture.html',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));
  await page.route('**/api/v1/search.json',r=>{search++;return r.fulfill({json:{fields:['id','name','country','categories','languages','online','score','is_nsfw'],channels:[['sport','Sport','SA','sports','ara',1,100,false],['dw','DW English','DE','news','eng',1,91,false],['adult','Restricted channel','US','adult','eng',1,100,true],['other','Other','US','news','eng',0,0,false]]}})});
  await page.route('**/api/v1/index.json',r=>r.fulfill({json:{counts:{channels:4}}}));
