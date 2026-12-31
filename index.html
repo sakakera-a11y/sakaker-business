@@ -817,7 +817,7 @@ getAuth,
 GoogleAuthProvider,
 OAuthProvider,
 FacebookAuthProvider,
-signInWithPopup,
+signInWithPopup, signInWithRedirect, getRedirectResult,
 createUserWithEmailAndPassword,
 signInWithEmailAndPassword,
 sendEmailVerification,
@@ -881,11 +881,48 @@ window.firebaseDB=db;
 /* واجهة Firebase مشتركة للموسيقى والدردشة وبونج أونلاين */
 window.emFirebaseChatAPI={collection,addDoc,query,orderBy,onSnapshot,serverTimestamp,limit};
 window.sakakerFirestoreAPI={collection,addDoc,query,orderBy,onSnapshot,serverTimestamp,limit,doc,setDoc,updateDoc,getDoc,deleteDoc};
+// Keep the Firebase callback in the TV tab even when window.opener is unavailable.
+const tvAuth = document.documentElement.hasAttribute('data-sak-tv') ||
+  /nadco|nadko|ben[ _-]?browser|been[ _-]?browser|browsehere|tv[ _-]?bro|smart[-_ ]?tv|tizen|web0s|webos|hbbtv|googletv|android[ _-]?tv|bravia|\bAFT[a-z0-9]+\b|\bTV\b/i.test(navigator.userAgent) ||
+  /[?&]tv=1(?:&|$)/.test(location.search);
+const tvReturnKey = 'sak.tv.auth.pending.v1';
+let tvPopupFallback = false;
+async function signInForDevice(provider) {
+  if (!tvAuth || tvPopupFallback) return signInWithPopup(auth, provider);
+  try {
+    sessionStorage.setItem(tvReturnKey, '1');
+    return await signInWithRedirect(auth, provider);
+  } catch (error) {
+    try { sessionStorage.removeItem(tvReturnKey); } catch {}
+    tvPopupFallback = true;
+    throw error;
+  }
+}
+async function finishTvLogin() {
+  let pending = false;
+  try {
+    pending = sessionStorage.getItem(tvReturnKey) === '1';
+    if (pending) sessionStorage.removeItem(tvReturnKey);
+  } catch {}
+  if (!pending) return;
+  try {
+    const result = await getRedirectResult(auth);
+    if (result?.user || auth.currentUser) return;
+  } catch (error) {
+    console.warn('TV sign-in return', error.code);
+  }
+  if (auth.currentUser) return;
+  tvPopupFallback = true;
+  const ar = 'لم يكتمل الدخول. تحقق من السماح بملفات تعريف الارتباط أو اضغط مرة أخرى لتجربة نافذة منفصلة.';
+  const en = 'Sign-in did not finish. Check cookie settings or press again to try a separate window.';
+  memberMessage(ar, en);
+}
+
 window.sakakerSignInGoogleForGames=async function(){
   const current=auth.currentUser;
   if(current) return current;
   const provider=new GoogleAuthProvider();
-  const result=await signInWithPopup(auth,provider);
+  const result=await signInForDevice(provider);
   return result.user||null;
 };
 window.dispatchEvent(new Event("firebase-ready"));
@@ -893,7 +930,7 @@ window.dispatchEvent(new Event("firebase-ready"));
 await setPersistence(
 auth,
 browserLocalPersistence
-);
+).catch(error => console.warn('Persistence unavailable',error.code));
 
 
 
@@ -1411,7 +1448,7 @@ async function socialSignIn(id){
  socialBusy=true;socialButtons.forEach(button=>button.disabled=true);clearMemberMessage();
  try{
    auth.languageCode=memberIsEnglish()?'en':'ar';
-   const result=await signInWithPopup(auth,socialProviders[id]());
+   const result=await signInForDevice(socialProviders[id]());
    if(result?.user)await processAuthenticatedUser(result.user);
  }
  catch(e){showSocialError(e.code||'unknown',id);}
@@ -1420,6 +1457,7 @@ async function socialSignIn(id){
 socialButtons.forEach(button=>{button.onclick=()=>socialSignIn(button.id);button.disabled=false;});
 
 onAuthStateChanged(auth,user=>{processAuthenticatedUser(user);});
+void finishTvLogin();
 
 document.getElementById('logoutButton').onclick=async()=>{await signOut(auth);};
 
