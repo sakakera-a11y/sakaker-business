@@ -12,8 +12,37 @@
 <link rel="modulepreload" crossorigin href="https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js">
 <link rel="modulepreload" crossorigin href="https://www.gstatic.com/firebasejs/12.16.0/firebase-firestore.js">
 <link rel="preconnect" href="https://www.paypalobjects.com">
+<template id="businessLiveScripts">
 <script defer fetchpriority="low" id="sakaker-global-live-directory-js" src="/assets/business-live-directory-v1.js?v=20270101-2"></script>
 <script defer fetchpriority="low" id="sakaker-live-global-radio-final-js" src="/assets/business-live-controls-v1.js"></script>
+</template>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+  const scripts=document.getElementById('businessLiveScripts').content.querySelectorAll('script');
+  const trigger=document.getElementById('liveFlasher');
+  let next=0,loading=false;
+  function loadLive(){
+    if(loading||document.body.classList.contains('locked')||next>=scripts.length)return;
+    observer.disconnect();
+    const src=scripts[next],script=document.createElement('script');
+    script.id=src.id;
+    script.src=src.src;
+    loading=true;
+    script.onload=()=>{
+      loading=false;
+      next++;
+      if(next===scripts.length)trigger.removeEventListener('click',loadLive);
+      else loadLive();
+    };
+    script.onerror=()=>{loading=false;script.remove()};
+    document.head.appendChild(script);
+  }
+  const observer=new MutationObserver(loadLive);
+  observer.observe(document.body,{attributes:true,attributeFilter:['class']});
+  trigger.addEventListener('click',loadLive);
+  loadLive();
+},{once:true});
+</script>
 <script defer fetchpriority="low" id="sak-pong-arena-js" src="/assets/business-pong-arena-v1.js"></script>
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
