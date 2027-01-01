@@ -31,13 +31,48 @@
   const worldCountryCodes='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
   let catalogPromise=null,catalogReady=false,countrySearch='';
   // Reject provider-tagged rows before numbering, search, favorites or resume.
-  const excludedIds=new Set();
+  // 2027-01-01 catalogue snapshot: all indexed sources matched the restrictions below
+  // or the existing Pluto exclusions. Check individual URLs again even for mixed rows.
+  const restrictedIds=new Set([
+    "AbsoluteRealitybyWETV.us","AccesDirect.ro","Aflam.sa","AfricanewsFrench.fr","AlJazeera.qa",
+    "AlJazeera2.qa","AlJazeeraDocumentary.qa","AlJazeeraMubasher.qa","AlJazeeraMubasher24.qa","AlJazeeraMubasherBroadcast2.qa",
+    "AlSaudiyaAlaan.sa","AlSouriyaTV.sy","Antena1.ro","Antena3CNN.ro","AntenaInternational.ro",
+    "AntenaMonden.ro","AntenaPlayEvents.ro","AntenaSport.ro","AntenaStars.ro","AWE.us",
+    "AWEInternational.us","B1.ro","BabAlHara.sa","BigTimePlus.sa","CarsTV.us",
+    "CelebrityNameGame.us","Chefilacutite.ro","Chefiro.ro","ChristmasMagic.ro","CinemaratonPlus.ro",
+    "CineWow.ro","ClubbingTV.us","ComedyPlay.ro","ComedyTV.us","DeParintiro.ro",
+    "DesignatedSurvivor.us","ESTV.us","EtnoTV.ro","Euronews.pl","EuronewsGreek.fr",
+    "EuronewsRomania.ro","Fairuz.sa","FastTV.us","FavoritTV.ro","Filmex.mx",
+    "FilmexClasico.mx","FoxDeportes.us","FoxNewsRadio.us","GamePlus.ca","GameShowNetwork.us",
+    "GreatEntertainmentTelevision.us","HappyChannel.ro","HBCUGOSports.us","IneditTV.ro","InPuiiMei.ro",
+    "INSP.us","Insulanonstop.ro","iRoast.ro","iUmor.ro","JusticeCentralTV.us",
+    "KapitalTV.ro","LacrosseTV.us","MajidAlMohandis.sa","Maraya.sa","MBC1.ae",
+    "MBC1Egypt.eg","MBC1USA.us","MBC3USA.us","MBC4.ae","MBC5.ae",
+    "MBCBollywood.ae","MBCDrama.ae","MBCDramaUSA.us","MBCIraq.iq","MBCMasr2.eg",
+    "MBCMasrDrama.sa","MBCMasrUSA.us","MBCMood.sa","MBCPlusDrama.sa","MediCOOLTV.ro",
+    "MedikaTV.ro","Mireasa.ro","MireasaExtra.ro","MireasaPlus.ro","MoviesAction.sa",
+    "MoviesThriller.sa","MyDestinationTV.us","National24Plus.ro","NationalTV.ro","NBAAntenaPlay.ro",
+    "NBCComedyVault.us","NCN.ro","NHLAntenaPlay.ro","NOST.us","NostalgiaTV.ro",
+    "ObservatorNews.ro","OrizontTV.ro","PartyMix.ro","PetsTV.us","PrimaNews.ro",
+    "PursuitChannel.us","RabehSaqer.sa","RadioZU.ro","RapsodiaTV.ro","RecipeTV.us",
+    "Reelz.us","RomaniaTV.ro","RomanticFM.ro","SaudiThaqafiyaTV.sa","SonyMovies.us",
+    "StoriesbyAMC.us","SwerveSports.us","Tarab.sa","TarafTV.ro","TheConners.us",
+    "TraLaLaDSN.ro","TraLaLaTV.ro","TravelMix.ro","TrinitasTV.ro","TVAS.ro",
+    "wedotvCars.ch","WSOCNow.us"
+  ]);
+  const excludedIds=new Set(restrictedIds);
+  // Apply terms to the supplying service, not to every channel with a similar name.
+  function restrictedFeed(host){
+    return /(^|\.)(?:klowdtv\.com|antenaplay\.ro|xumo\.(?:com|tv)|tubi\.(?:tv|io)|tubitv\.com|plex\.tv|digionline\.ro|filmboxplus\.(?:stream|com)|filmandarts\.tv|fifa\.com|shahid\.(?:net|mbc\.net)|aljazeera\.(?:net|com)|euronews\.com|foxnews\.com|aloula\.sba\.sa|fast\.nbcuni\.com)$/i.test(host) ||
+      /^(?:shd-(?:amg-fast|gcp-live)\.edgenextcdn\.net|cdn-euronews\.akamaized\.net|live-hls-[\w-]+\.(?:getaj\.net|thehlive\.com))$/i.test(host) ||
+      /(?:^|[.-])(?:xumo|plex)(?:[.-][a-z0-9.-]*)?\.(?:amagi\.tv|wurl\.tv|otteravision\.com)$/i.test(host);
+  }
   function excludedSource(value){
     if(!value)return false;
     try{
       const u=new URL(value,location.href);
       const host=u.hostname.replace(/\.$/,'');
-      return /(^|\.)(pluto\.tv|plutotv\.(net|com|tv))$/i.test(host) ||
+      return restrictedFeed(host) || /(^|\.)(pluto\.tv|plutotv\.(net|com|tv))$/i.test(host) ||
         (/(^|\.)jmp2\.uk$/i.test(host) && /^\/plu-/i.test(decodeURIComponent(u.pathname))) ||
         /\/plutotv\//i.test(u.pathname);
     }catch(_){return true}
@@ -61,7 +96,7 @@
     }
     let changed=false;
     for(const id of Object.keys(favorites)){
-      if(excludedIds.has(id)){delete favorites[id];changed=true}
+      if(excludedIds.has(id)&&!restrictedIds.has(id)){delete favorites[id];changed=true}
     }
     if(changed)try{localStorage.setItem(favoriteKey,JSON.stringify(favorites))}catch(_){}
     return rows.filter(ch=>!excludedIds.has(ch.id));
@@ -2465,6 +2500,10 @@
     // Fail closed: preview controls are available only while the actual directory is open.
     const syncPreviewVisibility=()=>{const style=getComputedStyle(livePopup);livePopup.dataset.sakTvDirectoryOpen=String(style.display!=='none'&&style.visibility!=='hidden');};
     syncPreviewVisibility();
+    // The user may have opened the directory while its script was downloading.
+    if(livePopup.dataset.sakTvDirectoryOpen==='true'&&!searchData&&!loadingPromise){
+      loadGlobalData().then(()=>{render();applyLanguage()}).catch(()=>{void enrichWorldCatalog()});
+    }
     new MutationObserver(syncPreviewVisibility).observe(document.body,{attributes:true,attributeFilter:['class']});
     new MutationObserver(
       async function(){
