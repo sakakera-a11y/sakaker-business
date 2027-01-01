@@ -30,6 +30,42 @@
   const countryLabels=new Map(),languageLabels=new Map();
   const worldCountryCodes='AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'.split(' ');
   let catalogPromise=null,catalogReady=false,countrySearch='';
+  // Reject provider-tagged rows before numbering, search, favorites or resume.
+  const excludedIds=new Set();
+  function excludedSource(value){
+    if(!value)return false;
+    try{
+      const u=new URL(value,location.href);
+      const host=u.hostname.replace(/\.$/,'');
+      return /(^|\.)(pluto\.tv|plutotv\.(net|com|tv))$/i.test(host) ||
+        (/(^|\.)jmp2\.uk$/i.test(host) && /^\/plu-/i.test(decodeURIComponent(u.pathname))) ||
+        /\/plutotv\//i.test(u.pathname);
+    }catch(_){return true}
+  }
+  function excludedChannel(ch){
+    return excludedIds.has(ch.id) || /\bpluto\b|plutotv|بلوتو/i.test([ch.id,ch.name,ch.search].join(' ')) ||
+      (ch.website && /pluto|jmp2\.uk/i.test(ch.website) && excludedSource(ch.website)) || (ch.logo && /pluto\.tv|plutotv\.net/i.test(ch.logo) && excludedSource(ch.logo));
+  }
+  function catalogRows(data){
+    const rows=[],raw=[];
+    for(const row of data.channels||[]){
+      const ch=rowObject(row);
+      if(excludedChannel(ch)){excludedIds.add(ch.id);continue}
+      rows.push(ch);
+      raw.push(row);
+    }
+    data.channels=raw.filter(row=>!excludedIds.has(String(rowValue(row,'id'))));
+    if(excludedIds.has(lastId)){
+      lastId='';
+      try{localStorage.removeItem(lastKey)}catch(_){}
+    }
+    let changed=false;
+    for(const id of Object.keys(favorites)){
+      if(excludedIds.has(id)){delete favorites[id];changed=true}
+    }
+    if(changed)try{localStorage.setItem(favoriteKey,JSON.stringify(favorites))}catch(_){}
+    return rows.filter(ch=>!excludedIds.has(ch.id));
+  }
   function familyChannel(ch){return ch.isNsfw!==true&&!ch.categories.some(c=>/^(xxx|adult|porn|erotic)$/i.test(c))&&!/\b(porn|xxx|playboy|penthouse|hustler|erotic)\b/i.test(ch.name||'');}
   function governmentChannel(ch){
     if(/^(government|state-owned|state)$/i.test(ch.ownership||''))return true;
@@ -180,7 +216,7 @@
     const box=el('sakGlobalPlayerBox');try{if(document.fullscreenElement){await document.exitFullscreen();return}if(box.classList.contains('sak-business-tv-expanded')){box.classList.remove('sak-business-tv-expanded');return}if(box.requestFullscreen){await box.requestFullscreen();return}}catch(e){}box.classList.toggle('sak-business-tv-expanded');
   }
   async function openChannel(ch,card=null){
-    if(!ch||!familyChannel(ch)||document.body.classList.contains('locked'))return;
+    if(!ch||excludedChannel(ch)||!familyChannel(ch)||document.body.classList.contains('locked'))return;
     const ticket=++tuneRequest;
     const fs=document.fullscreenElement;if(fs===el('livePopup')){try{await document.exitFullscreen()}catch(e){}}
     if(ticket!==tuneRequest||document.body.classList.contains('locked'))return;
@@ -915,9 +951,7 @@
             fieldIndex[name] = index;
           });
 
-        allRows =
-          (data.channels || [])
-            .map(rowObject);
+        allRows = catalogRows(data);
         allRows.forEach(ch=>{ch._search=normalize(ch.name+' '+ch.search+' '+ch.country+' '+ch.categories.join(' ')+' '+ch.languages.join(' '));});
 
         rebuildNumbers();buildSelects();
@@ -941,17 +975,8 @@
               meta.dataset.generated =
                 idx.generated_at || '';
 
-              meta.dataset.total =
-                idx.counts &&
-                idx.counts.channels
-                  ? idx.counts.channels
-                  : allRows.length;
-
-              meta.dataset.online =
-                idx.counts &&
-                idx.counts.online_channels
-                  ? idx.counts.online_channels
-                  : '';
+              meta.dataset.total = numberedRows.length;
+              meta.dataset.online = allRows.reduce((n,ch)=>n+Number(ch.online),0);
             }
           }
         }catch(e){}})();
@@ -972,7 +997,8 @@
       const response=await fetch('https://iptv-org.github.io/api/channels.json',{cache:'default',signal:AbortSignal.timeout(18000)});if(!response.ok)throw Error('Catalog unavailable');const entries=await response.json();if(!Array.isArray(entries))throw Error('Invalid catalog');
       const byId=new Map(entries.map(row=>[row.id,row])),ids=new Set(allRows.map(ch=>ch.id));
       allRows.forEach(ch=>{const item=byId.get(ch.id);if(item){ch.owners=Array.isArray(item.owners)?item.owners:[];ch.isNsfw=item.is_nsfw===true;ch.website=item.website||'';ch.categories=[...new Set([...ch.categories,...(item.categories||[])])];}});
-      entries.forEach(item=>{if(ids.has(item.id)||item.closed||item.is_nsfw||!/^https?:\/\//i.test(item.website||''))return;const ch={id:item.id,name:item.name,search:(item.alt_names||[]).join(' '),country:item.country==='UK'?'GB':item.country,categories:item.categories||[],languages:[],owners:item.owners||[],isNsfw:false,website:item.website,sourceOnly:true,logo:'',score:0,online:false,streams:0,quality:''};if(familyChannel(ch))allRows.push(ch);});
+      allRows=allRows.filter(ch=>!excludedChannel(ch));
+      entries.forEach(item=>{if(excludedIds.has(item.id)||ids.has(item.id)||item.closed||item.is_nsfw||!/^https?:\/\//i.test(item.website||''))return;const ch={id:item.id,name:item.name,search:(item.alt_names||[]).join(' '),country:item.country==='UK'?'GB':item.country,categories:item.categories||[],languages:[],owners:item.owners||[],isNsfw:false,website:item.website,sourceOnly:true,logo:'',score:0,online:false,streams:0,quality:''};if(!excludedChannel(ch)&&familyChannel(ch))allRows.push(ch);});
       allRows.forEach(ch=>{ch._search=normalize(ch.name+' '+ch.search+' '+ch.country+' '+ch.categories.join(' ')+' '+ch.languages.join(' '));});catalogReady=true;rebuildNumbers();buildSelects();render();applyLanguage();
     })().catch(()=>{const notice=document.getElementById('sakGlobalLiveNotice');if(notice)notice.textContent=isEn()?'Additional world metadata unavailable; showing the current directory.':'تعذر تحميل بيانات العالم الإضافية؛ يُعرض الدليل المتاح.';}).finally(()=>{catalogPromise=null;});return catalogPromise;
   }
@@ -1694,6 +1720,7 @@
      فتح القناة وفحص حالتها الدقيقة
   ======================================================= */
   async function openGlobalChannel(ch,card){
+    if(!ch||excludedChannel(ch))return;
     buildPlayer();closePlayer(true);choose(ch);
     const ticket=channelRequest,active=()=>ticket===channelRequest&&!document.body.classList.contains('locked');
     detailAbort=new AbortController();const signal=detailAbort.signal;
@@ -1774,7 +1801,7 @@
         detail={website:'https://www.dw.com/',streams:[]};
       }
       if(!active())return;
-      const streams=Array.isArray(detail.streams)?detail.streams.slice():[];
+      const streams=Array.isArray(detail.streams)?detail.streams.filter(s=>s&&!excludedSource(s.url)):[];
       if(fallback&&!streams.some(st=>/^https:\/\//i.test(st.url||'')&&!st.referrer&&!st.user_agent&&String(st.health?.status||'').toLowerCase()==='online'))streams.unshift(fallback);
 
       if(!streams.length){
@@ -1908,7 +1935,7 @@
           ? 'inline-flex'
           : 'none';
 
-      if(detail.website){
+      if(detail.website&&!excludedSource(detail.website)){
         websiteBtn.href =
           detail.website;
 
