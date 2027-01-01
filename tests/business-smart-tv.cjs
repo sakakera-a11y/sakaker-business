@@ -5,7 +5,7 @@ const extract=(tag,id)=>html.match(new RegExp('<'+tag+' id="'+id+'">[\\s\\S]*?<\
 // Use the production deferred tag and serve its exact source in the isolated TV fixture.
 const directoryTag=html.match(/<script\b[^>]*\bid="sakaker-global-live-directory-js"[^>]*><\/script>/)?.[0];
 assert.ok(directoryTag && /\bdefer\b/.test(directoryTag));
-const directoryPath=directoryTag.match(/src="(\/assets\/business-live-directory-v\d+\.js)"/)[1];
+const directoryPath=directoryTag.match(/src="(\/assets\/business-live-directory-v\d+\.js(?:\?v=[\d-]+)?)"/)[1];
 const fixture='<!doctype html><html lang="en"><head><meta charset="utf-8">'+extract('style','sakaker-global-live-directory-final')+extract('style','sakaker-business-smart-tv')+'<style>body{background:#09242a;color:white}#livePopup{display:none}#sakGlobalPlayerOverlay{display:none;position:fixed;inset:0;background:#082126;z-index:999}#sakGlobalPlayerBox{max-height:95vh;overflow:auto;background:#09242a}#sakGlobalVideoWrap{position:relative;min-height:130px}</style></head><body><button id="liveFlasher" onclick="document.getElementById(\'livePopup\').style.display=\'block\'">TV</button><div id="livePopup"><div id="liveVideosContainer"></div></div>'+directoryTag+'</body></html>';
 (async()=>{
  const browser=await chromium.launch({headless:true});
@@ -15,11 +15,11 @@ const fixture='<!doctype html><html lang="en"><head><meta charset="utf-8">'+extr
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  let search=0,details=0;
  await page.route('**/*',r=>r.abort());
- await page.route('https://sakaker.local'+directoryPath,r=>r.fulfill({contentType:'text/javascript',path:directoryPath.slice(1)}));
+ await page.route('https://sakaker.local'+directoryPath,r=>r.fulfill({contentType:'text/javascript',path:directoryPath.slice(1).split('?')[0]}));
  await page.route('**/fixture.html',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));
- await page.route('**/api/v1/search.json',r=>{search++;return r.fulfill({json:{fields:['id','name','country','categories','languages','online','score','is_nsfw'],channels:[['sport','Sport','SA','sports','ara',1,100,false],['dw','DW English','DE','news','eng',1,91,false],['adult','Restricted channel','US','adult','eng',1,100,true],['other','Other','US','news','eng',0,0,false]]}})});
+ await page.route('**/api/v1/search.json',r=>{search++;return r.fulfill({json:{fields:['id','name','country','categories','languages','online','score','is_nsfw','search'],channels:[['PlutoTVTelenovelasClasicas.de','Clasicas','ES','series','spa',1,100,false],['5Cops.us','5 Cops','US','series','eng',1,100,false,'pluto'],['hide','بلوتو','SA','sports','ara',1,100,false],['sport','Sport','SA','sports','ara',1,100,false],['dw','DW English','DE','news','eng',1,91,false],['adult','Restricted channel','US','adult','eng',1,100,true],['other','Other','US','news','eng',0,0,false]]}})});
  await page.route('**/api/v1/index.json',r=>r.fulfill({json:{counts:{channels:4}}}));
- await page.route('**/api/channels.json',r=>r.fulfill({json:[{id:'official',name:'Official source',country:'GB',categories:['news'],website:'https://example.org/',is_nsfw:false}]}));
+ await page.route('**/api/channels.json',r=>r.fulfill({json:[{id:'5Cops.us',name:'5 Cops',website:'https://example.org/'},{id:'redirect',name:'Hidden',website:'https://pluto.tv/live'},{id:'official',name:'Official source',country:'GB',categories:['news'],website:'https://example.org/',is_nsfw:false}]}));
  await page.route('**/api/v1/channels/*.json',r=>{details++;return r.fulfill({json:{streams:[]}})});
  await page.goto('https://sakaker.local/fixture.html');
  assert.equal(search,0);assert.match(await page.locator('#sakBusinessTvPreviewName').textContent(),/#1/);
